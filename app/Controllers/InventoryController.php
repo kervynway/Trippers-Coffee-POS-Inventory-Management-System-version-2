@@ -31,7 +31,7 @@ class InventoryController extends BaseController
                 ->limit(20)
                 ->get()
                 ->getResultArray(),
-        ], '1-Day Stock | Trippers Coffee');
+        ], 'Inventory | Trippers Coffee');
     }
 
     public function saveOpening()

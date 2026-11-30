@@ -1,6 +1,6 @@
 <div class="d-flex justify-content-between align-items-end mb-3">
     <div>
-        <h4 class="mb-0">1-Day Stock Protocol</h4>
+        <h4 class="mb-0">Inventory</h4>
         <div class="text-muted-small">Encode daily opening quantities and monitor live remaining stock.</div>
     </div>
     <form class="d-flex gap-2" method="get" action="<?= e(site_url('admin/inventory')) ?>">

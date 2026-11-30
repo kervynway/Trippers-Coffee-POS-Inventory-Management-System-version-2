@@ -23,11 +23,28 @@ body {
 .sidebar {
     width: 232px;
     flex: 0 0 232px;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    max-height: 100vh;
     background: var(--espresso);
     color: #f6eadb;
     padding: 20px 14px;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+}
+
+.sidebar .brand, .sidebar-foot {
+    flex-shrink: 0;
+}
+
+.sidebar nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .brand {
@@ -213,23 +230,6 @@ body.pos-route {
     overflow: hidden;
 }
 
-.pos-shell .sidebar {
-    height: 100vh;
-    min-height: 0;
-    overflow: hidden;
-}
-
-.pos-shell .sidebar .brand, .pos-shell .sidebar-foot {
-    flex-shrink: 0;
-}
-
-.pos-shell .sidebar nav {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
 .pos-shell .main-area {
     display: flex;
     flex-direction: column;
@@ -316,6 +316,14 @@ body.pos-route {
         max-width: 100%;
         width: 100%;
     }
+}
+
+@media (max-height: 640px) {
+    .sidebar { padding-bottom: 10px; padding-top: 10px; }
+    .brand { margin-bottom: 8px; padding-bottom: 10px; }
+    .sidebar .nav-link { margin-bottom: 0; padding-bottom: 5px; padding-top: 5px; }
+    .nav-section { padding-bottom: 4px; padding-top: 8px; }
+    .sidebar-foot { padding-top: 8px; }
 }
 
 @media print {

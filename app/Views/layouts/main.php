@@ -38,7 +38,7 @@ $nav = static function (string $url, string $label, string $key) use ($segment):
 
                 <?php if ($isAdmin): ?>
                     <div class="nav-section">Owner</div>
-                    <?php $nav('admin/inventory', '1-Day Stock', 'admin'); ?>
+                    <?php $nav('admin/inventory', 'Inventory', 'admin'); ?>
                     <?php $nav('admin/catalog', 'Catalog & Recipes', 'admin'); ?>
                     <?php $nav('admin/reports', 'Reports & Backup', 'admin'); ?>
                     <?php $nav('admin/users', 'Users', 'admin'); ?>
