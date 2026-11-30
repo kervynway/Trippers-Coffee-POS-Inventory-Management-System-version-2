@@ -2,6 +2,7 @@
 
 namespace App\Database\Seeds;
 
+use App\Support\TrippersMenu;
 use CodeIgniter\Database\Seeder;
 
 /**
@@ -72,7 +73,7 @@ class TrippersSeeder extends Seeder
             ['name' => 'Non-Coffee', 'slug' => 'non-coffee', 'description' => 'Tea, chocolate, and refreshing drinks', 'sort_order' => 4],
         ];
         foreach ($categories as $category) {
-            $this->db->table('categories')->insert(array_merge($category, ['active' => 1, 'created_at' => $this->now]));
+            $this->db->table('categories')->insert(array_merge($category, ['active' => 0, 'created_at' => $this->now]));
         }
 
         $products = [
@@ -88,8 +89,9 @@ class TrippersSeeder extends Seeder
         ];
         foreach ($products as $index => [$name, $categoryId, $description, $price]) {
             $this->db->table('products')->insert([
-                'category_id' => $categoryId, 'name' => $name, 'slug' => strtolower(str_replace(' ', '-', $name)),
-                'description' => $description, 'base_price' => $price, 'active' => 1,
+                'category_id' => $categoryId, 'name' => $name,
+                'slug' => 'demo-' . strtolower(str_replace(' ', '-', $name)),
+                'description' => $description, 'base_price' => $price, 'active' => 0,
                 'sort_order' => $index + 1, 'created_at' => $this->now,
             ]);
         }
@@ -102,18 +104,19 @@ class TrippersSeeder extends Seeder
             foreach ($sizes as [$name, $adjustment, $isDefault, $order]) {
                 $this->db->table('product_sizes')->insert([
                     'product_id' => $product['id'], 'name' => $name, 'price_adjustment' => $adjustment,
-                    'is_default' => $isDefault, 'active' => 1, 'sort_order' => $order, 'created_at' => $this->now,
+                    'is_default' => $isDefault, 'active' => 0, 'sort_order' => $order, 'created_at' => $this->now,
                 ]);
             }
         }
 
-        $addons = [
-            ['Extra Shot', 25.00], ['Extra Milk', 20.00], ['Vanilla Syrup', 15.00],
-            ['Caramel Syrup', 15.00], ['Whipped Cream', 15.00], ['Oat Milk', 25.00],
-        ];
-        foreach ($addons as $index => [$name, $price]) {
+        $this->seedRealMenu();
+
+        foreach ([
+            ['Extra Milk', 20.00], ['Vanilla Syrup', 15.00], ['Caramel Syrup', 15.00],
+            ['Whipped Cream', 15.00], ['Oat Milk', 25.00],
+        ] as $index => [$name, $price]) {
             $this->db->table('addons')->insert([
-                'name' => $name, 'price' => $price, 'active' => 1, 'sort_order' => $index + 1, 'created_at' => $this->now,
+                'name' => $name, 'price' => $price, 'active' => 0, 'sort_order' => $index + 3, 'created_at' => $this->now,
             ]);
         }
 
@@ -128,6 +131,63 @@ class TrippersSeeder extends Seeder
                 'name' => $name, 'unit' => $unit, 'low_stock_threshold' => $threshold,
                 'active' => 1, 'created_at' => $this->now,
             ]);
+        }
+    }
+
+    private function seedRealMenu(): void
+    {
+        $categoryIds = [];
+        foreach (TrippersMenu::categories() as $category) {
+            $row = $this->db->table('categories')->where('slug', $category['slug'])->get()->getRowArray();
+            $data = [
+                'name'        => $category['name'],
+                'description' => $category['description'],
+                'active'      => 1,
+                'sort_order'  => $category['sort_order'],
+            ];
+
+            if ($row === null) {
+                $data['slug'] = $category['slug'];
+                $data['created_at'] = $this->now;
+                $this->db->table('categories')->insert($data);
+                $categoryIds[$category['slug']] = (int) $this->db->insertID();
+            } else {
+                $this->db->table('categories')->where('id', $row['id'])->update($data);
+                $categoryIds[$category['slug']] = (int) $row['id'];
+            }
+        }
+
+        foreach (TrippersMenu::products() as $index => $product) {
+            $this->db->table('products')->insert([
+                'category_id' => $categoryIds[$product['category']],
+                'name'        => $product['name'],
+                'slug'        => $product['slug'],
+                'description' => null,
+                'base_price'  => $product['price'],
+                'active'      => 1,
+                'sort_order'  => $index + 1,
+                'created_at'  => $this->now,
+            ]);
+            $productId = (int) $this->db->insertID();
+
+            foreach ($product['sizes'] as $sizeOrder => $size) {
+                $this->db->table('product_sizes')->insert([
+                    'product_id'      => $productId,
+                    'name'            => $size['name'],
+                    'price_adjustment'=> 0,
+                    'is_default'      => $size['is_default'],
+                    'active'          => 1,
+                    'sort_order'      => $sizeOrder + 1,
+                    'created_at'      => $this->now,
+                ]);
+            }
+        }
+
+        foreach (TrippersMenu::addons() as $addon) {
+            $this->db->table('addons')->insert(array_merge($addon, [
+                'active'     => 1,
+                'created_at' => $this->now,
+            ]));
         }
     }
 
@@ -146,7 +206,7 @@ class TrippersSeeder extends Seeder
         ];
         $factors = ['Small' => 0.85, 'Regular' => 1.0, 'Large' => 1.25];
 
-        $products = $this->db->table('products')->select('id, name')->get()->getResultArray();
+        $products = $this->db->table('products')->select('id, name')->where('active', 0)->get()->getResultArray();
         $ingredients = $this->db->table('ingredients')->select('id, name')->get()->getResultArray();
         $ingredientIds = array_column($ingredients, 'id', 'name');
 
@@ -175,6 +235,9 @@ class TrippersSeeder extends Seeder
         ];
         $addons = $this->db->table('addons')->select('id, name')->get()->getResultArray();
         foreach ($addons as $addon) {
+            if (! isset($addonRecipes[$addon['name']])) {
+                continue;
+            }
             foreach ($addonRecipes[$addon['name']] as $ingredientName => $quantity) {
                 $rows[] = [
                     'product_id' => null, 'size_id' => null, 'addon_id' => $addon['id'],

@@ -1,5 +1,5 @@
 <?php foreach ($sizes as $size): ?>
-    <span class="size-option d-none" data-size-id="<?= (int) $size['id'] ?>" data-product-id="<?= (int) $size['product_id'] ?>" data-size-name="<?= e($size['name']) ?>" data-adjustment="<?= e($size['price_adjustment']) ?>"></span>
+    <span class="size-option d-none" data-size-id="<?= (int) $size['id'] ?>" data-product-id="<?= (int) $size['product_id'] ?>" data-size-name="<?= e($size['name']) ?>" data-adjustment="<?= e($size['price_adjustment']) ?>" data-default="<?= (int) $size['is_default'] ?>"></span>
 <?php endforeach; ?>
 <?php foreach ($addons as $addon): ?>
     <input class="addon-option d-none" type="checkbox" value="<?= (int) $addon['id'] ?>" data-name="<?= e($addon['name']) ?>" data-price="<?= e($addon['price']) ?>">
@@ -39,7 +39,7 @@
                             <div class="product-name"><?= e($product['name']) ?></div>
                             <div class="text-muted-small mb-2"><?= e($product['description']) ?></div>
                             <div class="product-price"><?= e(money($product['base_price'])) ?></div>
-                            <div class="text-muted-small">Tap to customize size & add-ons</div>
+                            <div class="text-muted-small">Tap to choose size or temperature</div>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -144,7 +144,7 @@
                 <input type="hidden" id="customProductId">
                 <div class="row g-3">
                     <div class="col-6">
-                        <label class="form-label" for="customSize">Size</label>
+                        <label class="form-label" for="customSize">Size / temperature</label>
                         <select class="form-select" id="customSize"></select>
                     </div>
                     <div class="col-6">

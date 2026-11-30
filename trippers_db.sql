@@ -1,5 +1,5 @@
--- Trippers Coffee POS - ready-to-import sample database.
--- Import this file into phpMyAdmin (XAMPP) to reset trippers_coffee_pos with demo data.
+-- Trippers Coffee POS - ready-to-import sample database with the current menu.
+-- Importing resets trippers_coffee_pos and restores sample users and sales.
 -- Demo logins: admin / admin123 and cashier / cashier123
 
 CREATE DATABASE IF NOT EXISTS `trippers_coffee_pos` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -337,38 +337,96 @@ INSERT INTO `users` (`id`, `username`, `full_name`, `email`, `password_hash`, `r
 (3, 'barista', 'Juan Dela Cruz', 'juan@tripperscoffee.ph', '$2y$10$qv9J5rVF0tAVLxf5QvG5suvJfBF0NuRqYUbAMFHtqnLV4D2OM0DL2', 'cashier', 1, 0, NULL, '2026-11-30 08:00:00', '2026-11-30 08:00:00');
 
 INSERT INTO `categories` (`id`, `name`, `slug`, `description`, `active`, `sort_order`, `created_at`) VALUES
-(1, 'Hot Coffee', 'hot-coffee', 'Espresso-based drinks served hot', 1, 1, NOW()),
-(2, 'Iced Coffee', 'iced-coffee', 'Chilled coffee favorites', 1, 2, NOW()),
-(3, 'Milk & Latte', 'milk-latte', 'Creamy milk-based beverages', 1, 3, NOW()),
-(4, 'Non-Coffee', 'non-coffee', 'Tea, chocolate, and refreshing drinks', 1, 4, NOW());
+(1, 'Hot Coffee', 'hot-coffee', 'Archived demo category', 0, 1, NOW()),
+(2, 'Iced Coffee', 'iced-coffee', 'Archived demo category', 0, 2, NOW()),
+(3, 'Milk & Latte', 'milk-latte', 'Archived demo category', 0, 3, NOW()),
+(4, 'Non-Coffee', 'non-coffee', '16 oz', 1, 2, NOW()),
+(5, 'Coffee', 'coffee', 'Hot or iced, 16 oz', 1, 1, NOW()),
+(6, 'Premium Non-Coffee', 'premium-non-coffee', '16 oz', 1, 3, NOW()),
+(7, 'Frappe', 'frappe', '22 oz', 1, 4, NOW()),
+(8, 'Ube Series', 'ube-series', '16 oz', 1, 5, NOW()),
+(9, 'Matcha Series', 'matcha-series', '16 oz', 1, 6, NOW());
 
 INSERT INTO `products` (`id`, `category_id`, `name`, `slug`, `description`, `base_price`, `active`, `sort_order`, `created_at`) VALUES
-(1, 1, 'Espresso', 'espresso', 'Rich single shot', 70.00, 1, 1, NOW()),
-(2, 1, 'Americano', 'americano', 'Espresso with hot water', 90.00, 1, 2, NOW()),
-(3, 3, 'Latte', 'latte', 'Espresso with steamed milk', 110.00, 1, 3, NOW()),
-(4, 3, 'Cappuccino', 'cappuccino', 'Espresso, steamed milk, and foam', 110.00, 1, 4, NOW()),
-(5, 2, 'Iced Americano', 'iced-americano', 'Americano over ice', 100.00, 1, 5, NOW()),
-(6, 2, 'Iced Latte', 'iced-latte', 'Espresso and milk over ice', 125.00, 1, 6, NOW()),
-(7, 4, 'Matcha Latte', 'matcha-latte', 'Japanese matcha with milk', 130.00, 1, 7, NOW()),
-(8, 4, 'Chocolate Drink', 'chocolate-drink', 'Creamy chocolate favorite', 120.00, 1, 8, NOW()),
-(9, 4, 'Fruit Tea', 'fruit-tea', 'Refreshing fruit tea base', 110.00, 1, 9, NOW());
+(1, 1, 'Espresso', 'demo-espresso', 'Archived demo product', 70.00, 0, 1, NOW()),
+(2, 1, 'Americano', 'demo-americano', 'Archived demo product', 90.00, 0, 2, NOW()),
+(3, 3, 'Latte', 'demo-latte', 'Archived demo product', 110.00, 0, 3, NOW()),
+(4, 3, 'Cappuccino', 'demo-cappuccino', 'Archived demo product', 110.00, 0, 4, NOW()),
+(5, 2, 'Iced Americano', 'demo-iced-americano', 'Archived demo product', 100.00, 0, 5, NOW()),
+(6, 2, 'Iced Latte', 'demo-iced-latte', 'Archived demo product', 125.00, 0, 6, NOW()),
+(7, 4, 'Matcha Latte', 'demo-matcha-latte', 'Archived demo product', 130.00, 0, 7, NOW()),
+(8, 4, 'Chocolate Drink', 'demo-chocolate-drink', 'Archived demo product', 120.00, 0, 8, NOW()),
+(9, 4, 'Fruit Tea', 'demo-fruit-tea', 'Archived demo product', 110.00, 0, 9, NOW()),
+(10, 5, 'Cafe Latte', 'cafe-latte', NULL, 49.00, 1, 1, NOW()),
+(11, 5, 'Americano', 'americano', NULL, 49.00, 1, 2, NOW()),
+(12, 5, 'Vietnamese', 'vietnamese', NULL, 59.00, 1, 3, NOW()),
+(13, 5, 'Spanish Latte', 'spanish-latte', NULL, 59.00, 1, 4, NOW()),
+(14, 5, 'Mocha Latte', 'mocha-latte', NULL, 59.00, 1, 5, NOW()),
+(15, 5, 'White Mocha', 'white-mocha', NULL, 59.00, 1, 6, NOW()),
+(16, 5, 'Caramel Latte', 'caramel-latte', NULL, 59.00, 1, 7, NOW()),
+(17, 5, 'Hazelnut', 'hazelnut', NULL, 59.00, 1, 8, NOW()),
+(18, 5, 'Caramel Hazelnut', 'caramel-hazelnut', NULL, 69.00, 1, 9, NOW()),
+(19, 5, 'Caramel Macchiato', 'caramel-macchiato', NULL, 69.00, 1, 10, NOW()),
+(20, 5, 'Caramel Mocha', 'caramel-mocha', NULL, 69.00, 1, 11, NOW()),
+(21, 5, 'Salted Caramel', 'salted-caramel', NULL, 69.00, 1, 12, NOW()),
+(22, 5, 'French Vanilla', 'french-vanilla', NULL, 69.00, 1, 13, NOW()),
+(23, 4, 'Iced Choco', 'iced-choco', NULL, 49.00, 1, 14, NOW()),
+(24, 4, 'Strawberry Latte', 'strawberry-latte', NULL, 49.00, 1, 15, NOW()),
+(25, 4, 'Strawberry Oreo', 'strawberry-oreo', NULL, 59.00, 1, 16, NOW()),
+(26, 4, 'Cookies and Cream', 'cookies-and-cream', NULL, 59.00, 1, 17, NOW()),
+(27, 4, 'Choco Hazelnut', 'choco-hazelnut', NULL, 59.00, 1, 18, NOW()),
+(28, 4, 'Fruit Soda', 'fruit-soda', NULL, 49.00, 1, 19, NOW()),
+(29, 4, 'Vanilla Strawberry', 'vanilla-strawberry', NULL, 59.00, 1, 20, NOW()),
+(30, 4, 'White Cookie', 'white-cookie', NULL, 69.00, 1, 21, NOW()),
+(31, 6, 'Biscoff Latte', 'biscoff-latte', NULL, 79.00, 1, 22, NOW()),
+(32, 6, 'Nutella Latte', 'nutella-latte', NULL, 79.00, 1, 23, NOW()),
+(33, 7, 'Strawberry', 'strawberry-frappe', NULL, 89.00, 1, 24, NOW()),
+(34, 7, 'Oreo Matcha', 'oreo-matcha-frappe', NULL, 89.00, 1, 25, NOW()),
+(35, 7, 'Cookies and Cream', 'cookies-and-cream-frappe', NULL, 89.00, 1, 26, NOW()),
+(36, 7, 'Ube', 'ube-frappe', NULL, 89.00, 1, 27, NOW()),
+(37, 7, 'Caramel', 'caramel-frappe', NULL, 89.00, 1, 28, NOW()),
+(38, 7, 'Chocolate', 'chocolate-frappe', NULL, 89.00, 1, 29, NOW()),
+(39, 8, 'Ube Latte', 'ube-latte', NULL, 59.00, 1, 30, NOW()),
+(40, 8, 'Ube Oreo', 'ube-oreo', NULL, 69.00, 1, 31, NOW()),
+(41, 8, 'Cafe Ube', 'cafe-ube', NULL, 69.00, 1, 32, NOW()),
+(42, 8, 'Ube Matcha', 'ube-matcha', NULL, 69.00, 1, 33, NOW()),
+(43, 9, 'Matcha Latte', 'matcha-latte', NULL, 59.00, 1, 34, NOW()),
+(44, 9, 'Oreo Matcha', 'oreo-matcha', NULL, 59.00, 1, 35, NOW()),
+(45, 9, 'Dirty Matcha', 'dirty-matcha', NULL, 59.00, 1, 36, NOW()),
+(46, 9, 'Matcha Strawberry', 'matcha-strawberry', NULL, 59.00, 1, 37, NOW());
 
 INSERT INTO `product_sizes` (`product_id`, `name`, `price_adjustment`, `is_default`, `active`, `sort_order`, `created_at`)
-SELECT p.id, s.size_name, s.adjustment, s.default_flag, 1, s.order_no, NOW()
+SELECT p.id, s.size_name, s.adjustment, s.default_flag, 0, s.order_no, NOW()
 FROM `products` p
 CROSS JOIN (
   SELECT 'Small' AS size_name, CAST(-10.00 AS DECIMAL(10,2)) AS adjustment, 0 AS default_flag, 1 AS order_no
   UNION ALL SELECT 'Regular', CAST(0.00 AS DECIMAL(10,2)), 1, 2
   UNION ALL SELECT 'Large', CAST(20.00 AS DECIMAL(10,2)), 0, 3
-) s;
+) s
+WHERE p.id BETWEEN 1 AND 9;
+
+INSERT INTO `product_sizes` (`product_id`, `name`, `price_adjustment`, `is_default`, `active`, `sort_order`, `created_at`)
+SELECT p.id, s.size_name, 0.00, s.default_flag, 1, s.order_no, NOW()
+FROM `products` p
+CROSS JOIN (
+  SELECT 'Hot 16oz' AS size_name, 1 AS default_flag, 1 AS order_no
+  UNION ALL SELECT 'Iced 16oz', 0, 2
+) s
+WHERE p.category_id = 5;
+
+INSERT INTO `product_sizes` (`product_id`, `name`, `price_adjustment`, `is_default`, `active`, `sort_order`, `created_at`)
+SELECT p.id, IF(p.category_id = 7, '22oz', '16oz'), 0.00, 1, 1, 1, NOW()
+FROM `products` p
+WHERE p.id BETWEEN 10 AND 46 AND p.category_id <> 5;
 
 INSERT INTO `addons` (`id`, `name`, `price`, `active`, `sort_order`, `created_at`) VALUES
-(1, 'Extra Shot', 25.00, 1, 1, NOW()),
-(2, 'Extra Milk', 20.00, 1, 2, NOW()),
-(3, 'Vanilla Syrup', 15.00, 1, 3, NOW()),
-(4, 'Caramel Syrup', 15.00, 1, 4, NOW()),
-(5, 'Whipped Cream', 15.00, 1, 5, NOW()),
-(6, 'Oat Milk', 25.00, 1, 6, NOW());
+(1, 'Extra Shot', 10.00, 1, 1, NOW()),
+(2, 'Extra Milk', 20.00, 0, 2, NOW()),
+(3, 'Vanilla Syrup', 15.00, 0, 3, NOW()),
+(4, 'Caramel Syrup', 15.00, 0, 4, NOW()),
+(5, 'Whipped Cream', 15.00, 0, 5, NOW()),
+(6, 'Oat Milk', 25.00, 0, 6, NOW()),
+(7, 'Upsize', 20.00, 1, 2, NOW());
 
 INSERT INTO `ingredients` (`id`, `name`, `unit`, `low_stock_threshold`, `active`, `created_at`) VALUES
 (1, 'Espresso Beans', 'g', 100.000, 1, NOW()),
@@ -402,7 +460,8 @@ FROM (
 ) base
 JOIN `products` p ON p.name = base.product_name
 JOIN `ingredients` i ON i.name = base.ingredient_name
-JOIN `product_sizes` sz ON sz.product_id = p.id;
+JOIN `product_sizes` sz ON sz.product_id = p.id
+WHERE p.active = 0;
 
 -- Add-on recipes are shared by every drink that can use the add-on.
 INSERT INTO `product_recipes` (`product_id`, `size_id`, `addon_id`, `ingredient_id`, `quantity`, `notes`, `created_at`) VALUES

@@ -49,6 +49,7 @@ const TRIPPERS = (() => {
                 product_id: Number(option.dataset.productId),
                 name: option.dataset.sizeName,
                 adjustment: Number(option.dataset.adjustment),
+                is_default: Number(option.dataset.default),
             });
         });
         document.querySelectorAll('.addon-option').forEach((input) => {
@@ -155,7 +156,7 @@ const TRIPPERS = (() => {
         const sizes = state.sizes.filter((size) => size.product_id === productId);
         const sizeSelect = document.getElementById('customSize');
         sizeSelect.innerHTML = sizes.map((size) =>
-            '<option value="' + size.id + '" data-adjustment="' + size.adjustment + '"' + (size.name === 'Regular' ? ' selected' : '') + '>' +
+            '<option value="' + size.id + '" data-adjustment="' + size.adjustment + '"' + (size.is_default === 1 ? ' selected' : '') + '>' +
             size.name + (size.adjustment ? ' (' + (size.adjustment > 0 ? '+' : '') + money(size.adjustment) + ')' : '') + '</option>'
         ).join('');
 
