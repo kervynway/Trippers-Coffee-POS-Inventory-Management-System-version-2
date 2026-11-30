@@ -46,7 +46,6 @@ class PosController extends BaseController
             'addons'          => $addons,
             'discounts'       => $this->db->table('discounts')->where('active', 1)->get()->getResultArray(),
             'activeOrders'    => $this->activeOrderList(),
-            'lowStock'        => $this->lowStock(),
         ], 'Point of Sale | Trippers Coffee');
     }
 
@@ -347,17 +346,6 @@ class PosController extends BaseController
             ->join('customers', 'customers.id = orders.customer_id', 'left')
             ->whereIn('orders.status', ['pending', 'preparing', 'ready'])
             ->orderBy('orders.id', 'ASC')
-            ->get()
-            ->getResultArray();
-    }
-
-    private function lowStock(): array
-    {
-        return $this->db->table('daily_stocks')
-            ->select('daily_stocks.*, ingredients.name, ingredients.unit')
-            ->join('ingredients', 'ingredients.id = daily_stocks.ingredient_id')
-            ->where('daily_stocks.stock_date', date('Y-m-d'))
-            ->where('daily_stocks.current_qty <=', 'ingredients.low_stock_threshold', false)
             ->get()
             ->getResultArray();
     }

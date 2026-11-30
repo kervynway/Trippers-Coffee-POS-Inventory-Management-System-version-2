@@ -9,5 +9,5 @@ class ProductModel extends Model
     protected $table         = 'products';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $allowedFields = ['category_id', 'name', 'slug', 'description', 'base_price', 'active', 'sort_order', 'created_at'];
+    protected $allowedFields = ['category_id', 'name', 'slug', 'description', 'image_path', 'base_price', 'active', 'sort_order', 'created_at'];
 }

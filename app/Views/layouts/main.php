@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title ?? 'Trippers Coffee') ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="<?= e(site_url('assets/css/app.css')) ?>" rel="stylesheet">
+    <link href="<?= e(site_url('assets/css/app.css') . '?v=' . filemtime(FCPATH . 'assets/css/app.css')) ?>" rel="stylesheet">
 </head>
-<body>
+<?php $isPosPage = service('uri')->getSegment(1) === 'pos' && empty(service('uri')->getSegment(2)); ?>
+<body class="<?= $isPosPage ? 'pos-route' : '' ?>">
 <?php
 $segment = service('uri')->getSegment(1);
 $isAdmin = isset($currentUser) && ($currentUser['role'] ?? '') === 'admin';
@@ -16,7 +17,7 @@ $nav = static function (string $url, string $label, string $key) use ($segment):
     echo '<a href="' . e(site_url($url)) . '" class="nav-link' . $active . '">' . e($label) . '</a>';
 };
 ?>
-<div class="app-shell">
+<div class="app-shell <?= $isPosPage ? 'pos-shell' : '' ?>">
     <?php if (! empty($currentUser)): ?>
         <aside class="sidebar">
             <div class="brand">
@@ -70,7 +71,7 @@ $nav = static function (string $url, string $label, string $key) use ($segment):
             </header>
         <?php endif; ?>
 
-        <main class="content-area <?= empty($currentUser) ? 'auth-area' : '' ?>">
+        <main class="content-area <?= empty($currentUser) ? 'auth-area' : '' ?><?= $isPosPage ? ' pos-content' : '' ?>">
             <?php if (session()->getFlashdata('error')): ?>
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
                     <?= e(session()->getFlashdata('error')) ?>
@@ -103,7 +104,7 @@ $nav = static function (string $url, string $label, string $key) use ($segment):
 
 <script>window.TRIPPERS_BASE = '<?= e(site_url()) ?>';</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="<?= e(site_url('assets/js/app.js')) ?>"></script>
-<script src="<?= e(site_url('assets/js/pos.js')) ?>"></script>
+<script src="<?= e(site_url('assets/js/app.js') . '?v=' . filemtime(FCPATH . 'assets/js/app.js')) ?>"></script>
+<script src="<?= e(site_url('assets/js/pos.js') . '?v=' . filemtime(FCPATH . 'assets/js/pos.js')) ?>"></script>
 </body>
 </html>

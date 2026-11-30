@@ -27,7 +27,7 @@ class DashboardController extends BaseController
             ->countAllResults();
 
         $lowStock = $this->db->table('daily_stocks')
-            ->select('daily_stocks.*, ingredients.name, ingredients.unit')
+            ->select('daily_stocks.*, ingredients.name, ingredients.unit, ingredients.low_stock_threshold')
             ->join('ingredients', 'ingredients.id = daily_stocks.ingredient_id')
             ->where('daily_stocks.stock_date', $today)
             ->where('daily_stocks.current_qty <=', 'ingredients.low_stock_threshold', false)

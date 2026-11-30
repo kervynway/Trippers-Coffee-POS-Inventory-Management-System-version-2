@@ -44,9 +44,15 @@ $options['sizes'] = array_map(static fn ($row) => [
 
     <div class="tab-pane fade" id="tab-product">
         <div class="card"><div class="card-header d-flex justify-content-between"><span>Drinks</span><button class="btn btn-sm btn-primary" data-add="product">Add drink</button></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Name</th><th>Category</th><th class="text-end">Base price</th><th>Active</th><th></th></tr></thead><tbody>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Photo</th><th>Name</th><th>Category</th><th class="text-end">Base price</th><th>Active</th><th></th></tr></thead><tbody>
         <?php foreach ($products as $row): ?>
-            <tr><td><?= (int) $row['id'] ?></td><td><?= e($row['name']) ?></td><td><?= e($row['category_name']) ?></td><td class="text-end"><?= e(money($row['base_price'])) ?></td><td><?= $row['active'] ? 'Yes' : 'No' ?></td>
+            <tr><td><?= (int) $row['id'] ?></td><td>
+                <?php if (! empty($row['image_path'])): ?>
+                    <img class="catalog-product-thumb" src="<?= e(site_url('product-image/' . rawurlencode($row['image_path']))) ?>" alt="<?= e($row['name']) ?>" loading="lazy">
+                <?php else: ?>
+                    <span class="text-muted-small">No photo</span>
+                <?php endif; ?>
+            </td><td><?= e($row['name']) ?></td><td><?= e($row['category_name']) ?></td><td class="text-end"><?= e(money($row['base_price'])) ?></td><td><?= $row['active'] ? 'Yes' : 'No' ?></td>
             <td class="text-end"><button class="btn btn-sm btn-outline-primary" data-edit="product" data-json="<?= e(json_encode($row)) ?>">Edit</button>
             <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/product/' . $row['id'])) ?>" data-confirm="Delete this drink?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
         <?php endforeach; ?>
@@ -106,16 +112,17 @@ $options['sizes'] = array_map(static fn ($row) => [
 
 <div class="modal fade" id="catalogModal" tabindex="-1">
     <div class="modal-dialog">
-        <form class="modal-content" id="catalogForm" method="post">
+        <form class="modal-content" id="catalogForm" method="post" enctype="multipart/form-data">
             <div class="modal-header"><h5 class="modal-title" id="catalogTitle">Catalog item</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body row g-3" id="catalogFields"></div>
-            <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
         </form>
     </div>
 </div>
 
 <script>
 const CATALOG_OPTIONS = <?= json_encode($options, JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+const PRODUCT_IMAGE_URL = <?= json_encode(site_url('product-image')) ?>;
 const CATALOG_FIELDS = {
     category: [
         ['name', 'Name', 'text'], ['description', 'Description', 'text'],
@@ -124,7 +131,8 @@ const CATALOG_FIELDS = {
     product: [
         ['category_id', 'Category', 'select', 'categories'], ['name', 'Name', 'text'],
         ['description', 'Description', 'text'], ['base_price', 'Base price', 'number'],
-        ['sort_order', 'Sort order', 'number'], ['active', 'Active', 'checkbox']
+        ['sort_order', 'Sort order', 'number'], ['active', 'Active', 'checkbox'],
+        ['image', 'Product image', 'file']
     ],
     size: [
         ['product_id', 'Drink', 'select', 'products'], ['name', 'Size name', 'text'],
@@ -155,6 +163,8 @@ function catalogField(definition) {
         const options = (CATALOG_OPTIONS[source] || []).map((option) =>
             '<option value="' + option.value + '">' + option.label.replace(/"/g, '&quot;') + '</option>').join('');
         control = '<select class="form-select" name="' + name + '">' + (type === 'selectOptional' ? '<option value="">— None —</option>' : '') + options + '</select>';
+    } else if (type === 'file') {
+        return '<div class="col-12"><label class="form-label">' + label + '</label><input class="form-control" type="file" name="' + name + '" accept="image/jpeg,image/png,image/webp"><div class="form-text">JPG, PNG, or WebP; maximum 5 MB.</div></div>';
     } else if (type === 'checkbox') {
         control = '<input class="form-check-input" type="checkbox" name="' + name + '"' + (name === 'active' || name === 'is_default' ? ' checked' : '') + '>';
         return '<div class="col-md-6"><div class="form-check">' + control + '<label class="form-check-label">' + label + '</label></div></div>';
@@ -182,6 +192,29 @@ function openCatalog(type, data) {
     hidden.name = 'id';
     hidden.value = values.id || '';
     fields.appendChild(hidden);
+
+    if (type === 'product' && values.image_path) {
+        const preview = document.createElement('div');
+        preview.className = 'col-12 d-flex align-items-center gap-3';
+
+        const image = document.createElement('img');
+        image.className = 'catalog-image-preview';
+        image.src = PRODUCT_IMAGE_URL + '/' + encodeURIComponent(values.image_path);
+        image.alt = 'Current product image';
+        preview.appendChild(image);
+
+        const removeLabel = document.createElement('label');
+        removeLabel.className = 'form-check-label';
+        const removeCheckbox = document.createElement('input');
+        removeCheckbox.className = 'form-check-input me-2';
+        removeCheckbox.type = 'checkbox';
+        removeCheckbox.name = 'remove_image';
+        removeCheckbox.value = '1';
+        removeLabel.appendChild(removeCheckbox);
+        removeLabel.appendChild(document.createTextNode('Remove current image'));
+        preview.appendChild(removeLabel);
+        fields.appendChild(preview);
+    }
 
     Object.keys(values).forEach((key) => {
         const element = fields.querySelector('[name="' + key + '"]');

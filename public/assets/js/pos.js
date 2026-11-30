@@ -4,7 +4,6 @@ const TRIPPERS = (() => {
     const state = {
         cart: [],
         editingOrderId: null,
-        finalizingOrderId: null,
         customer: null,
         products: [],
         sizes: [],
@@ -254,10 +253,17 @@ const TRIPPERS = (() => {
     }
 
     function openPayment(orderId, total) {
-        state.finalizingOrderId = orderId;
-        document.getElementById('paymentOrderId').value = orderId;
-        document.getElementById('paymentDue').textContent = money(total);
-        document.getElementById('amountTendered').value = Number(total || 0).toFixed(2);
+        const numericOrderId = Number(orderId);
+        const amountDue = Number(total);
+        if (!Number.isSafeInteger(numericOrderId) || numericOrderId < 1 || !Number.isFinite(amountDue) || amountDue < 0) {
+            message('Could not open payment: the order details are invalid.');
+            return;
+        }
+
+        document.getElementById('paymentOrderId').value = String(numericOrderId);
+        document.getElementById('paymentDue').dataset.amount = amountDue.toFixed(2);
+        document.getElementById('paymentDue').textContent = money(amountDue);
+        document.getElementById('amountTendered').value = amountDue.toFixed(2);
         document.getElementById('paymentReference').value = '';
         togglePaymentFields();
         new bootstrap.Modal(document.getElementById('paymentModal')).show();
@@ -273,40 +279,48 @@ const TRIPPERS = (() => {
     }
 
     function calculateChange() {
-        const due = Number(document.getElementById('paymentDue')?.textContent.replace(/[^\d.]/g, '') || 0);
+        const due = Number(document.getElementById('paymentDue')?.dataset.amount || 0);
         const tendered = Number(document.getElementById('amountTendered')?.value || 0);
         const changeEl = document.getElementById('changeDue');
         if (changeEl) changeEl.textContent = money(Math.max(0, tendered - due));
     }
 
     async function finalize() {
-        const id = state.finalizingOrderId || document.getElementById('paymentOrderId').value;
-        if (!id) return;
+        const orderId = Number(document.getElementById('paymentOrderId').value);
+        if (!Number.isSafeInteger(orderId) || orderId < 1) {
+            message('Select a valid order before finalizing payment.');
+            return;
+        }
 
         const body = {
             payment_method: document.getElementById('paymentMethod').value,
             amount_tendered: document.getElementById('amountTendered').value,
             payment_reference: document.getElementById('paymentReference').value,
         };
-        const result = await apiPost('pos/finalize/' + id, body);
+        const finalizeButton = document.getElementById('finalizePayment');
+        finalizeButton.disabled = true;
+        let result;
+        try {
+            result = await apiPost('pos/finalize/' + orderId, body);
+        } catch (error) {
+            message('Could not reach the server to finalize payment. Please try again.');
+            finalizeButton.disabled = false;
+            return;
+        }
 
         if (!result.ok) {
             message(result.message || 'Could not finalize payment.');
+            finalizeButton.disabled = false;
             return;
         }
 
         bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
         if (result.already) {
-            message('This order was already finalized.');
-        } else {
-            message('Payment complete: ' + result.order_no, 'success');
-            window.open(result.receipt_url, '_blank');
+            window.location.href = base + 'pos/orders';
+            return;
         }
 
-        state.cart = [];
-        state.finalizingOrderId = null;
-        renderCart();
-        setTimeout(() => window.location.reload(), 800);
+        window.location.href = result.receipt_url;
     }
 
     async function payAndComplete() {
@@ -407,7 +421,7 @@ const TRIPPERS = (() => {
 
         document.querySelectorAll('[data-finalize-order]').forEach((button) => {
             button.addEventListener('click', () => {
-                openPayment(button.dataset.orderId, button.dataset.total);
+                openPayment(button.dataset.finalizeOrder, button.dataset.total);
             });
         });
 

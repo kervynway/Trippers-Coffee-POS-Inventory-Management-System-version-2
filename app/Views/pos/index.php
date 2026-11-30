@@ -5,6 +5,7 @@
     <input class="addon-option d-none" type="checkbox" value="<?= (int) $addon['id'] ?>" data-name="<?= e($addon['name']) ?>" data-price="<?= e($addon['price']) ?>">
 <?php endforeach; ?>
 
+<div class="pos-screen">
 <div id="posMessage" class="alert d-none"></div>
 
 <?php if (empty($activeShift)): ?>
@@ -19,8 +20,9 @@
     <a href="<?= e(site_url('pos/orders')) ?>" class="btn btn-outline-primary btn-sm">Order queue (<?= count($activeOrders) ?>)</a>
 </div>
 
-<div class="row g-3">
-    <div class="col-xl-8">
+<div class="row g-3 pos-workspace">
+    <div class="col-xl-8 pos-menu-pane">
+        <div class="pos-menu-scroll">
         <div class="card mb-3">
             <div class="card-body d-flex flex-wrap gap-2">
                 <button class="btn btn-sm btn-primary category-filter active" data-category="all">All drinks</button>
@@ -36,6 +38,11 @@
                 <?php foreach ($group['products'] as $product): ?>
                     <div class="col-6 col-md-4 col-lg-3 col-product">
                         <div class="product-tile p-3" data-product-id="<?= (int) $product['id'] ?>" data-name="<?= e($product['name']) ?>" data-price="<?= e($product['base_price']) ?>" data-category="<?= e($product['category_name']) ?>">
+                            <?php if (! empty($product['image_path'])): ?>
+                                <img class="product-image" src="<?= e(site_url('product-image/' . rawurlencode($product['image_path']))) ?>" alt="<?= e($product['name']) ?>" loading="lazy">
+                            <?php else: ?>
+                                <div class="product-image-placeholder" aria-label="No product photo">No photo</div>
+                            <?php endif; ?>
                             <div class="product-name"><?= e($product['name']) ?></div>
                             <div class="text-muted-small mb-2"><?= e($product['description']) ?></div>
                             <div class="product-price"><?= e(money($product['base_price'])) ?></div>
@@ -45,10 +52,12 @@
                 <?php endforeach; ?>
             </div>
         <?php endforeach; ?>
+        </div>
     </div>
 
-    <div class="col-xl-4">
-        <div class="card sticky-top" style="top:12px">
+    <div class="col-xl-4 pos-order-pane">
+        <div class="pos-order-scroll">
+        <div class="card pos-order-card">
             <div class="card-header">Current order</div>
             <div class="card-body">
                 <div class="row g-2 mb-3">
@@ -117,20 +126,9 @@
             </div>
         </div>
 
-        <?php if (! empty($lowStock)): ?>
-            <div class="card mt-3">
-                <div class="card-header text-danger">Low stock today</div>
-                <ul class="list-group list-group-flush">
-                    <?php foreach ($lowStock as $row): ?>
-                        <li class="list-group-item d-flex justify-content-between small">
-                            <span><?= e($row['name']) ?></span>
-                            <span><?= e($row['current_qty']) ?> <?= e($row['unit']) ?></span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            </div>
-        <?php endif; ?>
+        </div>
     </div>
+</div>
 </div>
 
 <div class="modal fade" id="customizeModal" tabindex="-1">

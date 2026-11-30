@@ -8,7 +8,7 @@
             <div class="modal-body">
                 <input type="hidden" id="paymentOrderId">
                 <div class="alert alert-light border mb-3">
-                    Amount due <strong id="paymentDue">₱0.00</strong>
+                    Amount due <strong id="paymentDue" data-amount="0">₱0.00</strong>
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="paymentMethod">Payment method</label>

@@ -74,6 +74,7 @@ CREATE TABLE `products` (
   `name` VARCHAR(120) NOT NULL,
   `slug` VARCHAR(120) NOT NULL,
   `description` VARCHAR(255) DEFAULT NULL,
+  `image_path` VARCHAR(255) DEFAULT NULL,
   `base_price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   `active` TINYINT(1) NOT NULL DEFAULT 1,
   `sort_order` INT NOT NULL DEFAULT 0,

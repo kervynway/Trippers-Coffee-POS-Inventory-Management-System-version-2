@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     setTimeout(() => {
-        document.querySelectorAll('.alert').forEach((alert) => {
+        document.querySelectorAll('.alert-dismissible').forEach((alert) => {
             const close = new bootstrap.Alert(alert);
             close.close();
         });

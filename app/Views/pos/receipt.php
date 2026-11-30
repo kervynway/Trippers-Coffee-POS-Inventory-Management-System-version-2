@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="<?= e(site_url('assets/css/app.css')) ?>" rel="stylesheet">
+    <link href="<?= e(site_url('assets/css/app.css') . '?v=' . filemtime(FCPATH . 'assets/css/app.css')) ?>" rel="stylesheet">
 </head>
 <body>
 <div class="container py-4" style="max-width:640px">
@@ -69,7 +69,8 @@
         <hr>
         <div class="text-center text-muted-small">Thank you for choosing Trippers Coffee.</div>
 
-        <div class="no-print d-grid mt-4">
+        <div class="no-print d-flex flex-column flex-sm-row gap-2 mt-4">
+            <a class="btn btn-outline-primary flex-fill" href="<?= e(site_url('pos/orders')) ?>">Back to order queue</a>
             <button class="btn btn-primary" data-print>Print receipt</button>
         </div>
     </div>

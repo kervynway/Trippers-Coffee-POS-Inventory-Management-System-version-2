@@ -10,6 +10,7 @@ $routes->get('/', 'AuthController::index');
 $routes->get('login', 'AuthController::login');
 $routes->post('login', 'AuthController::attempt');
 $routes->get('logout', 'AuthController::logout');
+$routes->get('product-image/(:segment)', 'ProductImageController::show/$1');
 
 // Every screen below requires an authenticated session.
 $routes->group('', ['filter' => 'auth'], static function (RouteCollection $routes): void {
