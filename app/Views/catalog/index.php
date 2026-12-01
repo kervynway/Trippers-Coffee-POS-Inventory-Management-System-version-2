@@ -123,6 +123,7 @@ $options['sizes'] = array_map(static fn ($row) => [
 <script>
 const CATALOG_OPTIONS = <?= json_encode($options, JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const PRODUCT_IMAGE_URL = <?= json_encode(site_url('product-image')) ?>;
+const CATALOG_TAB_STORAGE_KEY = 'trippers.catalog.activeTab';
 const CATALOG_FIELDS = {
     category: [
         ['name', 'Name', 'text'], ['description', 'Description', 'text'],
@@ -230,4 +231,21 @@ document.querySelectorAll('[data-add]').forEach((button) => button.addEventListe
 document.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => {
     openCatalog(button.dataset.edit, JSON.parse(button.dataset.json));
 }));
+
+document.querySelectorAll('[data-bs-toggle="tab"]').forEach((tab) => {
+    tab.addEventListener('shown.bs.tab', () => {
+        sessionStorage.setItem(CATALOG_TAB_STORAGE_KEY, tab.dataset.bsTarget);
+    });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    const savedTarget = sessionStorage.getItem(CATALOG_TAB_STORAGE_KEY);
+    const savedTab = savedTarget
+        ? document.querySelector('[data-bs-target="' + savedTarget + '"]')
+        : null;
+
+    if (savedTab) {
+        bootstrap.Tab.getOrCreateInstance(savedTab).show();
+    }
+});
 </script>
