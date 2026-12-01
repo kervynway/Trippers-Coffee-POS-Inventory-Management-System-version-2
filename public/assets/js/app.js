@@ -36,12 +36,24 @@ document.addEventListener('DOMContentLoaded', () => {
         window.setInterval(updateClock, 1000);
     }
 
-    setTimeout(() => {
-        document.querySelectorAll('.alert-dismissible').forEach((alert) => {
-            const close = new bootstrap.Alert(alert);
-            close.close();
-        });
-    }, 6000);
+    document.querySelectorAll('.alert-dismissible').forEach((alert) => {
+        const dismiss = () => {
+            if (alert.isConnected) {
+                new bootstrap.Alert(alert).close();
+            }
+        };
+        const dismissAfterVisible = () => window.setTimeout(dismiss, 4000);
+
+        if (getComputedStyle(alert).animationName === 'alert-slide-down') {
+            alert.addEventListener('animationend', (event) => {
+                if (event.target === alert && event.animationName === 'alert-slide-down') {
+                    dismissAfterVisible();
+                }
+            }, { once: true });
+        } else {
+            dismissAfterVisible();
+        }
+    });
 
     document.querySelectorAll('[data-password-toggle]').forEach((button) => {
         const input = document.getElementById(button.dataset.passwordToggle);

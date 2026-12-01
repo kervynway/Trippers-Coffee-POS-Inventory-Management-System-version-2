@@ -111,7 +111,7 @@ $options['sizes'] = array_map(static fn ($row) => [
 </div>
 
 <div class="modal fade" id="catalogModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-scrollable">
         <form class="modal-content" id="catalogForm" method="post" enctype="multipart/form-data">
             <div class="modal-header"><h5 class="modal-title" id="catalogTitle">Catalog item</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body row g-3" id="catalogFields"></div>
@@ -165,7 +165,14 @@ function catalogField(definition) {
             '<option value="' + option.value + '">' + option.label.replace(/"/g, '&quot;') + '</option>').join('');
         control = '<select class="form-select" name="' + name + '">' + (type === 'selectOptional' ? '<option value="">— None —</option>' : '') + options + '</select>';
     } else if (type === 'file') {
-        return '<div class="col-12"><label class="form-label">' + label + '</label><input class="form-control" type="file" name="' + name + '" accept="image/jpeg,image/png,image/webp"><div class="form-text">JPG, PNG, or WebP; maximum 5 MB.</div></div>';
+        return '<div class="col-12"><label class="form-label">' + label + '</label><input class="form-control" type="file" name="' + name + '" accept="image/jpeg,image/png,image/webp"><div class="form-text">JPG, PNG, or WebP; maximum 5 MB. The saved photo is cropped to portrait without stretching.</div>' +
+            '<div class="product-crop-editor d-none" id="productCropEditor">' +
+                '<div class="product-crop-heading">POS preview · 3:4 portrait</div>' +
+                '<canvas class="product-crop-canvas" id="productCropCanvas" width="900" height="1200" role="img" aria-label="Product image crop preview"></canvas>' +
+                '<div class="product-crop-controls"><label for="productCropZoom">Zoom</label><input id="productCropZoom" type="range" min="1" max="3" step="0.01" value="1"><button class="btn btn-sm btn-outline-secondary" type="button" id="resetProductCrop">Reset</button></div>' +
+                '<div class="form-text">Drag the photo to reposition it. Use the slider to zoom.</div>' +
+                '<div class="product-crop-error d-none" id="productCropError" role="alert"></div>' +
+            '</div></div>';
     } else if (type === 'checkbox') {
         control = '<input class="form-check-input" type="checkbox" name="' + name + '"' + (name === 'active' || name === 'is_default' ? ' checked' : '') + '>';
         return '<div class="col-md-6"><div class="form-check">' + control + '<label class="form-check-label">' + label + '</label></div></div>';
@@ -224,8 +231,171 @@ function openCatalog(type, data) {
         else element.value = values[key] ?? '';
     });
 
+    if (type === 'product') {
+        initializeProductCropper(fields);
+    }
+
     new bootstrap.Modal(document.getElementById('catalogModal')).show();
 }
+
+let productCropImage = null;
+let productCropObjectUrl = null;
+let productCropZoom = 1;
+let productCropX = 0;
+let productCropY = 0;
+let productCropPointer = null;
+
+function initializeProductCropper(fields) {
+    if (productCropObjectUrl) URL.revokeObjectURL(productCropObjectUrl);
+    productCropImage = null;
+    productCropObjectUrl = null;
+    productCropZoom = 1;
+    productCropX = 0;
+    productCropY = 0;
+    productCropPointer = null;
+
+    const input = fields.querySelector('[name="image"]');
+    const editor = fields.querySelector('#productCropEditor');
+    const canvas = fields.querySelector('#productCropCanvas');
+    const zoom = fields.querySelector('#productCropZoom');
+    const error = fields.querySelector('#productCropError');
+    const context = canvas.getContext('2d');
+
+    const showError = (text) => {
+        error.textContent = text;
+        error.classList.toggle('d-none', text === '');
+    };
+
+    const dimensions = () => {
+        const scale = Math.max(canvas.width / productCropImage.naturalWidth, canvas.height / productCropImage.naturalHeight) * productCropZoom;
+        return {
+            width: productCropImage.naturalWidth * scale,
+            height: productCropImage.naturalHeight * scale,
+        };
+    };
+
+    const clampPosition = (size) => {
+        productCropX = Math.min(0, Math.max(canvas.width - size.width, productCropX));
+        productCropY = Math.min(0, Math.max(canvas.height - size.height, productCropY));
+    };
+
+    const draw = () => {
+        if (!productCropImage) return;
+        const size = dimensions();
+        clampPosition(size);
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = '#f1e8dc';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(productCropImage, productCropX, productCropY, size.width, size.height);
+    };
+
+    const reset = () => {
+        if (!productCropImage) return;
+        productCropZoom = 1;
+        zoom.value = '1';
+        const size = dimensions();
+        productCropX = (canvas.width - size.width) / 2;
+        productCropY = (canvas.height - size.height) / 2;
+        draw();
+    };
+
+    input.addEventListener('change', () => {
+        const file = input.files[0];
+        showError('');
+        productCropImage = null;
+        editor.classList.add('d-none');
+        if (!file) return;
+
+        productCropObjectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+            productCropImage = image;
+            editor.classList.remove('d-none');
+            reset();
+        };
+        image.onerror = () => {
+            editor.classList.remove('d-none');
+            showError('This image could not be opened. Please choose another JPG, PNG, or WebP image.');
+        };
+        image.src = productCropObjectUrl;
+    });
+
+    zoom.addEventListener('input', () => {
+        if (!productCropImage) return;
+        const oldSize = dimensions();
+        const focusX = (canvas.width / 2 - productCropX) / oldSize.width;
+        const focusY = (canvas.height / 2 - productCropY) / oldSize.height;
+        productCropZoom = Number(zoom.value);
+        const newSize = dimensions();
+        productCropX = canvas.width / 2 - focusX * newSize.width;
+        productCropY = canvas.height / 2 - focusY * newSize.height;
+        draw();
+    });
+
+    fields.querySelector('#resetProductCrop').addEventListener('click', reset);
+    canvas.addEventListener('pointerdown', (event) => {
+        if (!productCropImage) return;
+        productCropPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        canvas.setPointerCapture(event.pointerId);
+        canvas.classList.add('is-dragging');
+    });
+    canvas.addEventListener('pointermove', (event) => {
+        if (!productCropPointer || productCropPointer.id !== event.pointerId) return;
+        const bounds = canvas.getBoundingClientRect();
+        productCropX += (event.clientX - productCropPointer.x) * canvas.width / bounds.width;
+        productCropY += (event.clientY - productCropPointer.y) * canvas.height / bounds.height;
+        productCropPointer.x = event.clientX;
+        productCropPointer.y = event.clientY;
+        draw();
+    });
+    const stopDragging = () => {
+        productCropPointer = null;
+        canvas.classList.remove('is-dragging');
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+}
+
+document.getElementById('catalogModal').addEventListener('hidden.bs.modal', () => {
+    if (productCropObjectUrl) URL.revokeObjectURL(productCropObjectUrl);
+    productCropImage = null;
+    productCropObjectUrl = null;
+    productCropPointer = null;
+});
+
+document.getElementById('catalogForm').addEventListener('submit', async (event) => {
+    const form = event.currentTarget;
+    const input = form.querySelector('[name="image"]');
+    if (!input || input.files.length === 0) return;
+
+    event.preventDefault();
+    const canvas = form.querySelector('#productCropCanvas');
+    const error = form.querySelector('#productCropError');
+    const saveButton = form.querySelector('.modal-footer .btn-primary');
+    if (!productCropImage) {
+        error.textContent = 'Wait for the photo preview to load, or choose another image.';
+        error.classList.remove('d-none');
+        error.closest('.product-crop-editor').classList.remove('d-none');
+        return;
+    }
+
+    saveButton.disabled = true;
+    try {
+        const blob = await new Promise((resolve, reject) => {
+            canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The cropped image could not be created.')), 'image/jpeg', 0.92);
+        });
+        const baseName = input.files[0].name.replace(/\.[^.]+$/, '') || 'product-photo';
+        const croppedFile = new File([blob], baseName + '-crop.jpg', { type: 'image/jpeg' });
+        const transfer = new DataTransfer();
+        transfer.items.add(croppedFile);
+        input.files = transfer.files;
+        HTMLFormElement.prototype.submit.call(form);
+    } catch (cropError) {
+        error.textContent = cropError.message || 'The cropped image could not be created. Please try again.';
+        error.classList.remove('d-none');
+        saveButton.disabled = false;
+    }
+});
 
 document.querySelectorAll('[data-add]').forEach((button) => button.addEventListener('click', () => openCatalog(button.dataset.add, null)));
 document.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => {
