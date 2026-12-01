@@ -19,7 +19,7 @@ $options['sizes'] = array_map(static fn ($row) => [
     <button class="btn btn-outline-primary btn-sm" data-add="recipe">Add recipe line</button>
 </div>
 
-<ul class="nav nav-tabs" role="tablist">
+<ul class="nav nav-tabs catalog-tabs" role="tablist">
     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-category">Categories</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-product">Drinks</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-size">Sizes</button></li>

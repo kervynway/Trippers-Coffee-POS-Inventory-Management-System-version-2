@@ -20,13 +20,18 @@
 <?php $isPosPage = service('uri')->getSegment(1) === 'pos' && empty(service('uri')->getSegment(2)); ?>
 <body class="<?= $isPosPage ? 'pos-route' : '' ?>">
 <?php
-$currentPath = trim(service('uri')->getPath(), '/');
+$currentSegments = service('uri')->getSegments();
 $isAdmin = isset($currentUser) && ($currentUser['role'] ?? '') === 'admin';
 $navPaths = ['dashboard', 'pos', 'pos/orders', 'shifts', 'customers', 'refunds', 'admin/inventory', 'admin/catalog', 'admin/reports', 'admin/users', 'admin/activity'];
 $activeNav = '';
 foreach ($navPaths as $navPath) {
-    if (($currentPath === $navPath || str_starts_with($currentPath, $navPath . '/')) && strlen($navPath) > strlen($activeNav)) {
-        $activeNav = $navPath;
+    $targetSegments = explode('/', $navPath);
+    $lastOffset = count($currentSegments) - count($targetSegments);
+    for ($offset = 0; $offset <= $lastOffset; $offset++) {
+        if (array_slice($currentSegments, $offset, count($targetSegments)) === $targetSegments
+            && strlen($navPath) > strlen($activeNav)) {
+            $activeNav = $navPath;
+        }
     }
 }
 $nav = static function (string $url, string $label) use ($activeNav): void {
@@ -77,8 +82,16 @@ $nav = static function (string $url, string $label) use ($activeNav): void {
     <div class="main-area">
         <?php if (! empty($currentUser)): ?>
             <header class="topbar">
-                <div>
-                    <span class="topbar-label"><?= e($title ?? 'Trippers Coffee') ?></span>
+                <div class="topbar-context" aria-label="Current Manila date and time">
+                    <span class="topbar-label">
+                        <span data-live-day><?= e(strtoupper(date('l'))) ?></span>
+                        <span class="topbar-date-separator">|</span>
+                        <span data-live-date><?= e(date('F j, Y')) ?></span>
+                    </span>
+                    <span class="topbar-time">
+                        <time data-live-clock datetime="<?= e(date(DATE_ATOM)) ?>"><?= e(date('g:i A')) ?></time>
+                        <span class="topbar-timezone">PHT</span>
+                    </span>
                 </div>
                 <div class="topbar-user">
                     <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">

@@ -12,6 +12,30 @@ document.addEventListener('DOMContentLoaded', () => {
         button.addEventListener('click', () => window.print());
     });
 
+    const liveDay = document.querySelector('[data-live-day]');
+    const liveDate = document.querySelector('[data-live-date]');
+    const liveClock = document.querySelector('[data-live-clock]');
+    if (liveDay && liveDate && liveClock) {
+        const timeZone = 'Asia/Manila';
+        const dayFormatter = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' });
+        const dateFormatter = new Intl.DateTimeFormat('en-US', {
+            timeZone, month: 'long', day: 'numeric', year: 'numeric',
+        });
+        const clockFormatter = new Intl.DateTimeFormat('en-US', {
+            timeZone, hour: 'numeric', minute: '2-digit', hour12: true,
+        });
+        const updateClock = () => {
+            const now = new Date();
+            liveDay.textContent = dayFormatter.format(now).toUpperCase();
+            liveDate.textContent = dateFormatter.format(now);
+            liveClock.textContent = clockFormatter.format(now);
+            liveClock.dateTime = now.toISOString();
+        };
+
+        updateClock();
+        window.setInterval(updateClock, 1000);
+    }
+
     setTimeout(() => {
         document.querySelectorAll('.alert-dismissible').forEach((alert) => {
             const close = new bootstrap.Alert(alert);
