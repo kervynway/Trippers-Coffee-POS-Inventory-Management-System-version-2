@@ -295,6 +295,11 @@ body.pos-route {
     object-fit: cover;
 }
 
+.pos-menu-pane .product-image,
+.pos-menu-pane .product-image-placeholder {
+    aspect-ratio: 3 / 4;
+}
+
 .product-image-placeholder {
     align-items: center;
     background: #f7f1e8;
