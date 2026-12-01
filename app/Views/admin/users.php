@@ -42,7 +42,16 @@
                 <div class="col-6"><label class="form-label">Full name</label><input class="form-control" name="full_name" required></div>
                 <div class="col-6"><label class="form-label">Email</label><input class="form-control" name="email"></div>
                 <div class="col-6"><label class="form-label">Role</label><select class="form-select" name="role"><option value="cashier">Cashier / Barista</option><option value="admin">Admin / Owner</option></select></div>
-                <div class="col-12"><label class="form-label">Password</label><input class="form-control" name="password" type="password" placeholder="Required for new users; blank keeps current"></div>
+                <div class="col-12">
+                    <label class="form-label" for="userPassword">Password</label>
+                    <div class="password-wrap">
+                        <input class="form-control" id="userPassword" name="password" type="password" placeholder="Required for new users; blank keeps current" autocomplete="new-password">
+                        <button type="button" class="password-toggle" data-password-toggle="userPassword" aria-label="Show password" aria-pressed="false">
+                            <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696C3.423 8.249 7.36 5.5 12 5.5c4.638 0 8.573 2.748 9.938 6.152a1 1 0 0 1 0 .696C20.577 15.751 16.64 18.5 12 18.5c-4.638 0-8.573-2.748-9.938-6.152"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="icon-eye-off" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076A10.744 10.744 0 0 1 12 5c4.638 0 8.573 2.748 9.938 6.152a1 1 0 0 1 0 .696 10.73 10.73 0 0 1-1.525 2.83"/><path d="M14.32 14.32a3 3 0 0 1-4.245-4.245"/><path d="M6.61 6.61A10.727 10.727 0 0 0 2.062 11.652a1 1 0 0 0 0 .696c1.365 3.404 5.3 6.152 9.938 6.152 1.59 0 3.097-.323 4.44-.905"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                        </button>
+                    </div>
+                </div>
                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="active" id="userActive" checked><label class="form-check-label" for="userActive">Active</label></div></div>
             </div>
             <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save user</button></div>
