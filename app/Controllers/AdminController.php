@@ -2,7 +2,6 @@
 
 namespace App\Controllers;
 
-use App\Models\UserModel;
 use Config\Services;
 
 class AdminController extends BaseController
@@ -35,7 +34,6 @@ class AdminController extends BaseController
             return redirect()->back()->withInput()->with('errors', $validation->getErrors());
         }
 
-        $model = new UserModel();
         $data  = [
             'username'  => strtolower(trim((string) $this->request->getPost('username'))),
             'full_name' => trim((string) $this->request->getPost('full_name')),
@@ -46,16 +44,22 @@ class AdminController extends BaseController
         ];
 
         if ($password !== '') {
-            $data['password'] = $password;
+            $data['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
         }
 
         try {
             if ($id > 0) {
-                $model->update($id, $data);
+                $this->db->table('users')->where('id', $id)->update($data);
+                if (! $this->db->affectedRows()) {
+                    $existing = $this->db->table('users')->where('id', $id)->get()->getRowArray();
+                    if ($existing === null) {
+                        throw new \RuntimeException('User not found.');
+                    }
+                }
                 $message = 'User updated.';
             } else {
                 $data['created_at'] = date('Y-m-d H:i:s');
-                $model->insert($data);
+                $this->db->table('users')->insert($data);
                 $message = 'User created.';
             }
 
@@ -93,9 +97,9 @@ class AdminController extends BaseController
             return redirect()->back()->with('errors', $validation->getErrors());
         }
 
-        (new UserModel())->update((int) $id, [
-            'password'   => (string) $this->request->getPost('new_password'),
-            'updated_at' => date('Y-m-d H:i:s'),
+        $this->db->table('users')->where('id', (int) $id)->update([
+            'password_hash' => password_hash((string) $this->request->getPost('new_password'), PASSWORD_DEFAULT),
+            'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
         log_trippers_activity('Reset password', 'Admin', 'User #' . (int) $id);

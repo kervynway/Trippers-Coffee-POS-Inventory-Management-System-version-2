@@ -19,7 +19,7 @@
         </form>
 
         <div class="alert alert-light border mt-4 mb-0 small">
-            <strong>Demo accounts</strong><br>
+            <strong>Login accounts</strong><br>
             Owner: <code>admin / admin123</code><br>
             Barista: <code>cashier / cashier123</code><br>
             Five failed attempts lock an account for 15 minutes.

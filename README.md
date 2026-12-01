@@ -13,7 +13,7 @@ A local, browser-based point-of-sale and inventory system built with CodeIgniter
 - Refund requests with admin approval/rejection; approved refunds restock ingredients once.
 - 1-day stock opening/current/waste tracking, stock movements, low-stock warnings.
 - Catalog management for categories, products, sizes, add-ons, ingredients, and recipes.
-- Trippers Coffee's 37-item menu, including hot/iced coffee options, drink sizes, prices, Extra Shot, and Upsize.
+- Trippers Coffee's 37-item menu, including hot/iced coffee options, drink sizes, prices, Extra Shot, Upsize, and Fruit Soda flavors.
 - End-of-day reports, CSV exports, printable report, and local SQL backup download.
 - Migration, PHP seeder, and ready-to-import SQL dump.
 
@@ -90,7 +90,7 @@ To replace the demo POS menu without clearing users, customers, or order history
 php spark migrate
 ```
 
-This adds the menu shown in the current Trippers Coffee menu image and deactivates the old demo catalog. Do **not** run the seeder on a live database; it clears POS data. The real menu's recipes are not provided, so configure each product's ingredient recipe in **Catalog & Recipes** before relying on automatic stock deductions for these drinks.
+This adds the current Trippers Coffee menu and deactivates the old demo catalog. Do **not** run the seeder on a live database; it clears POS data. Configure product ingredient recipes in **Catalog & Recipes**, then open daily stock quantities before relying on automatic stock deductions.
 
 ## 3. Configuration
 

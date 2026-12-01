@@ -1,4 +1,13 @@
-# Running Application Tests
+# Running Trippers Coffee Application Tests
+
+The project uses PHPUnit with CodeIgniter's test helpers. The primary regression suite
+currently covers menu data and catalog rules.
+
+From the project root:
+
+```powershell
+php vendor\bin\phpunit
+```
 
 This is the quick-start to CodeIgniter testing. Its intent is to describe what
 it takes to set up your application and get it ready to run unit tests.
