@@ -175,6 +175,40 @@ body {
 .btn-outline-primary { color: var(--roast); border-color: var(--roast); }
 .btn-outline-primary:hover { background: var(--roast); color: #fff; }
 
+a { color: var(--roast); }
+a:hover { color: var(--espresso); }
+.btn-link { color: var(--roast); }
+.btn-link:hover { color: var(--espresso); }
+
+::selection { background: rgba(163,129,103,.3); color: var(--espresso); }
+
+.form-check-input:checked {
+    background-color: var(--roast);
+    border-color: var(--roast);
+}
+.form-check-input[type="checkbox"]:indeterminate {
+    background-color: var(--roast);
+    border-color: var(--roast);
+}
+.form-check-input:focus {
+    border-color: var(--mocha);
+    box-shadow: 0 0 0 .2rem rgba(163,129,103,.18);
+}
+
+.nav-tabs .nav-link { color: var(--roast); }
+.nav-tabs .nav-link:hover { color: var(--espresso); }
+.nav-tabs .nav-link.active { color: var(--espresso); }
+
+.btn-outline-info { color: var(--roast); border-color: var(--roast); }
+.btn-outline-info:hover, .btn-outline-info:focus {
+    background: var(--roast);
+    border-color: var(--roast);
+    color: #fff;
+}
+
+.badge.bg-primary { background-color: #c99d50 !important; color: #20170d; }
+.badge.bg-info { background-color: #a38167 !important; color: #fff8ee; }
+
 .form-control, .form-select {
     border-color: var(--line);
     background-color: #fff;
@@ -460,6 +494,19 @@ body.pos-route {
 
 .pos-menu-pane { overflow: hidden; }
 
+.pos-shell .category-filter.active,
+.pos-shell .category-filter.active:hover,
+.pos-shell .category-filter.active:focus,
+.pos-shell .category-filter.active:active {
+    background: var(--cream);
+    border-color: var(--roast);
+    color: var(--roast);
+}
+
+.pos-shell .category-filter.active:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(111, 68, 41, .18);
+}
+
 .pos-menu-scroll, .pos-order-scroll {
     height: 100%;
     min-height: 0;
@@ -702,6 +749,17 @@ html[data-theme="dark"] .progress-bar.bg-warning { background-color: #c99d50 !im
 html[data-theme="dark"] .product-tile {
     background: #1b1611;
     border-color: #2c241b;
+}
+html[data-theme="dark"] .pos-shell .category-filter.active,
+html[data-theme="dark"] .pos-shell .category-filter.active:hover,
+html[data-theme="dark"] .pos-shell .category-filter.active:focus,
+html[data-theme="dark"] .pos-shell .category-filter.active:active {
+    background: #1b1611;
+    border-color: #c49a46;
+    color: #e0bc72;
+}
+html[data-theme="dark"] .pos-shell .category-filter.active:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(196,154,70,.2);
 }
 html[data-theme="dark"] .product-tile:hover {
     border-color: #c49a46;

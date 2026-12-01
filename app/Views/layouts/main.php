@@ -20,10 +20,17 @@
 <?php $isPosPage = service('uri')->getSegment(1) === 'pos' && empty(service('uri')->getSegment(2)); ?>
 <body class="<?= $isPosPage ? 'pos-route' : '' ?>">
 <?php
-$segment = service('uri')->getSegment(1);
+$currentPath = trim(service('uri')->getPath(), '/');
 $isAdmin = isset($currentUser) && ($currentUser['role'] ?? '') === 'admin';
-$nav = static function (string $url, string $label, string $key) use ($segment): void {
-    $active = $segment === $key ? ' active' : '';
+$navPaths = ['dashboard', 'pos', 'pos/orders', 'shifts', 'customers', 'refunds', 'admin/inventory', 'admin/catalog', 'admin/reports', 'admin/users', 'admin/activity'];
+$activeNav = '';
+foreach ($navPaths as $navPath) {
+    if (($currentPath === $navPath || str_starts_with($currentPath, $navPath . '/')) && strlen($navPath) > strlen($activeNav)) {
+        $activeNav = $navPath;
+    }
+}
+$nav = static function (string $url, string $label) use ($activeNav): void {
+    $active = trim($url, '/') === $activeNav ? ' active' : '';
     echo '<a href="' . e(site_url($url)) . '" class="nav-link' . $active . '">' . e($label) . '</a>';
 };
 ?>
@@ -39,20 +46,20 @@ $nav = static function (string $url, string $label, string $key) use ($segment):
             </div>
 
             <nav class="nav flex-column">
-                <?php $nav('dashboard', 'Dashboard', 'dashboard'); ?>
-                <?php $nav('pos', 'Point of Sale', 'pos'); ?>
-                <?php $nav('pos/orders', 'Order Queue', 'pos'); ?>
-                <?php $nav('shifts', 'Cashier Shifts', 'shifts'); ?>
-                <?php $nav('customers', 'Loyalty Customers', 'customers'); ?>
-                <?php $nav('refunds', 'Void & Refunds', 'refunds'); ?>
+                <?php $nav('dashboard', 'Dashboard'); ?>
+                <?php $nav('pos', 'Point of Sale'); ?>
+                <?php $nav('pos/orders', 'Order Queue'); ?>
+                <?php $nav('shifts', 'Cashier Shifts'); ?>
+                <?php $nav('customers', 'Loyalty Customers'); ?>
+                <?php $nav('refunds', 'Void & Refunds'); ?>
 
                 <?php if ($isAdmin): ?>
                     <div class="nav-section">Owner</div>
-                    <?php $nav('admin/inventory', 'Inventory', 'admin'); ?>
-                    <?php $nav('admin/catalog', 'Catalog & Recipes', 'admin'); ?>
-                    <?php $nav('admin/reports', 'Reports & Backup', 'admin'); ?>
-                    <?php $nav('admin/users', 'Users', 'admin'); ?>
-                    <?php $nav('admin/activity', 'Activity Log', 'admin'); ?>
+                    <?php $nav('admin/inventory', 'Inventory'); ?>
+                    <?php $nav('admin/catalog', 'Catalog & Recipes'); ?>
+                    <?php $nav('admin/reports', 'Reports & Backup'); ?>
+                    <?php $nav('admin/users', 'Users'); ?>
+                    <?php $nav('admin/activity', 'Activity Log'); ?>
                 <?php endif; ?>
             </nav>
 
