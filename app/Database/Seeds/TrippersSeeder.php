@@ -125,6 +125,13 @@ class TrippersSeeder extends Seeder
             ['Chocolate Powder', 'g', 100.000], ['Matcha Powder', 'g', 50.000], ['Fruit Tea Base', 'ml', 300.000],
             ['Ice', 'g', 500.000], ['Vanilla Syrup', 'ml', 100.000], ['Caramel Syrup', 'ml', 100.000],
             ['Whipped Cream', 'g', 100.000], ['Oat Milk', 'ml', 200.000], ['Cups', 'pcs', 50.000], ['Lids', 'pcs', 50.000],
+            ['Sugar', 'g', 50.000], ['Condensed Milk', 'pcs', 2.000], ['Coffee', 'g', 50.000],
+            ['Salted Caramel Syrup', 'ml', 100.000], ['Ube Sauce', 'ml', 100.000],
+            ['Hazelnut and White Sauce', 'ml', 100.000], ['Strawberry Jam', 'g', 300.000],
+            ['Nutella', 'pcs', 1.000], ['Biscoff', 'pcs', 1.000], ['Hazelnut and Cocoa', 'g', 100.000],
+            ['Frappe Powder', 'g', 50.000], ['Crushed Oreo', 'g', 50.000], ['Crushed Biscoff', 'g', 25.000],
+            ['Green Apple Flavor', 'g', 125.000], ['Strawberry Flavor', 'g', 125.000],
+            ['Blueberry Flavor', 'g', 125.000], ['Lychee Flavor', 'g', 125.000],
         ];
         foreach ($ingredients as [$name, $unit, $threshold]) {
             $this->db->table('ingredients')->insert([
@@ -232,6 +239,10 @@ class TrippersSeeder extends Seeder
             'Extra Shot' => ['Espresso Beans' => 9], 'Extra Milk' => ['Milk' => 120],
             'Vanilla Syrup' => ['Vanilla Syrup' => 15], 'Caramel Syrup' => ['Caramel Syrup' => 15],
             'Whipped Cream' => ['Whipped Cream' => 20], 'Oat Milk' => ['Oat Milk' => 180],
+            'Green Apple Flavor' => ['Green Apple Flavor' => 50],
+            'Strawberry Flavor' => ['Strawberry Flavor' => 50],
+            'Blueberry Flavor' => ['Blueberry Flavor' => 50],
+            'Lychee Flavor' => ['Lychee Flavor' => 50],
         ];
         $addons = $this->db->table('addons')->select('id, name')->get()->getResultArray();
         foreach ($addons as $addon) {
@@ -256,6 +267,11 @@ class TrippersSeeder extends Seeder
             'Espresso Beans' => 500, 'Water' => 3000, 'Milk' => 2000, 'Chocolate Powder' => 500,
             'Matcha Powder' => 300, 'Fruit Tea Base' => 1200, 'Ice' => 2500, 'Vanilla Syrup' => 600,
             'Caramel Syrup' => 600, 'Whipped Cream' => 500, 'Oat Milk' => 800, 'Cups' => 300, 'Lids' => 300,
+            'Sugar' => 500, 'Condensed Milk' => 10, 'Coffee' => 500, 'Salted Caramel Syrup' => 1000,
+            'Ube Sauce' => 1000, 'Hazelnut and White Sauce' => 1000, 'Strawberry Jam' => 3000,
+            'Nutella' => 1, 'Biscoff' => 1, 'Hazelnut and Cocoa' => 1000, 'Frappe Powder' => 500,
+            'Crushed Oreo' => 500, 'Crushed Biscoff' => 250, 'Green Apple Flavor' => 1250,
+            'Strawberry Flavor' => 1250, 'Blueberry Flavor' => 1250, 'Lychee Flavor' => 1250,
         ];
         $used = [
             'Espresso Beans' => 36, 'Water' => 150, 'Milk' => 180, 'Ice' => 150, 'Cups' => 2, 'Lids' => 2,

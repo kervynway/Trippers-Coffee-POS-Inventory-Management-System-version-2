@@ -80,9 +80,12 @@ const TRIPPERS = (() => {
             const addonText = item.addons.length
                 ? '<div class="text-muted-small">+' + item.addons.map((a) => a.name).join(', ') + '</div>'
                 : '';
+            const notesText = item.notes
+                ? '<div class="text-muted-small">' + item.notes + '</div>'
+                : '';
             row.innerHTML =
                 '<div class="d-flex justify-content-between gap-2">' +
-                    '<div><strong>' + item.name + '</strong> <span class="text-muted-small">' + item.size_name + '</span>' + addonText + '</div>' +
+                    '<div><strong>' + item.name + '</strong> <span class="text-muted-small">' + item.size_name + '</span>' + addonText + notesText + '</div>' +
                     '<strong>' + money(lineTotal(item)) + '</strong>' +
                 '</div>' +
                 '<div class="d-flex align-items-center gap-2 mt-2">' +
@@ -159,12 +162,25 @@ const TRIPPERS = (() => {
             size.name + (size.adjustment ? ' (' + (size.adjustment > 0 ? '+' : '') + money(size.adjustment) + ')' : '') + '</option>'
         ).join('');
 
+        const isFruitSoda = product.name === 'Fruit Soda';
         const addonBox = document.getElementById('customAddons');
-        addonBox.innerHTML = state.addons.map((addon) =>
+        addonBox.innerHTML = state.addons
+            .filter((addon) => !isFruitSoda && !addon.name.includes('Flavor'))
+            .map((addon) =>
             '<label class="form-check"><input class="form-check-input addon-check" type="checkbox" value="' + addon.id + '" ' +
             'data-name="' + addon.name + '" data-price="' + addon.price + '"> <span class="form-check-label">' +
             addon.name + ' <span class="text-muted-small">+' + money(addon.price) + '</span></span></label>'
         ).join('');
+        addonBox.closest('.mt-3').classList.toggle('d-none', isFruitSoda);
+
+        const flavorBox = document.getElementById('customFlavorBox');
+        const flavorSelect = document.getElementById('customFlavor');
+        flavorSelect.innerHTML = '<option value="">Choose a flavour</option>' + state.addons
+            .filter((addon) => addon.name.includes('Flavor'))
+            .map((addon) => '<option value="' + addon.id + '" data-name="' + addon.name + '">' + addon.name.replace(' Flavor', '') + '</option>')
+            .join('');
+        flavorBox.classList.toggle('d-none', !isFruitSoda);
+        flavorSelect.value = '';
 
         document.getElementById('customProductName').textContent = product.name;
         document.getElementById('customProductId').value = product.id;
@@ -178,9 +194,23 @@ const TRIPPERS = (() => {
         const sizeOption = document.getElementById('customSize').selectedOptions[0];
         if (!product || !sizeOption) return;
 
-        const addons = Array.from(document.querySelectorAll('.addon-check:checked')).map((input) => ({
+        let addons = Array.from(document.querySelectorAll('.addon-check:checked')).map((input) => ({
             addon_id: Number(input.value), name: input.dataset.name, price: Number(input.dataset.price),
         }));
+        let notes = '';
+        if (product.name === 'Fruit Soda') {
+            const flavorOption = document.getElementById('customFlavor').selectedOptions[0];
+            if (!flavorOption || !flavorOption.value) {
+                message('Choose a fruit soda flavour.');
+                return;
+            }
+            addons = [{
+                addon_id: Number(flavorOption.value),
+                name: flavorOption.dataset.name,
+                price: 0,
+            }];
+            notes = 'Flavour: ' + flavorOption.textContent;
+        }
         const quantity = Math.max(1, Number(document.getElementById('customQuantity').value || 1));
 
         state.cart.push({
@@ -191,6 +221,7 @@ const TRIPPERS = (() => {
             unit_price: product.price + Number(sizeOption.dataset.adjustment || 0),
             quantity,
             addons,
+            notes,
         });
 
         bootstrap.Modal.getInstance(document.getElementById('customizeModal')).hide();

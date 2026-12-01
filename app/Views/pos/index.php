@@ -154,6 +154,12 @@
                     <label class="form-label">Add-ons</label>
                     <div id="customAddons" class="row g-1"></div>
                 </div>
+                <div class="mt-3 d-none" id="customFlavorBox">
+                    <label class="form-label" for="customFlavor">Fruit soda flavour</label>
+                    <select class="form-select" id="customFlavor">
+                        <option value="">Choose a flavour</option>
+                    </select>
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

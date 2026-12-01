@@ -85,6 +85,10 @@ final class TrippersMenu
         return [
             ['name' => 'Extra Shot', 'price' => 10.00, 'sort_order' => 1],
             ['name' => 'Upsize', 'price' => 20.00, 'sort_order' => 2],
+            ['name' => 'Green Apple Flavor', 'price' => 0.00, 'sort_order' => 3],
+            ['name' => 'Strawberry Flavor', 'price' => 0.00, 'sort_order' => 4],
+            ['name' => 'Blueberry Flavor', 'price' => 0.00, 'sort_order' => 5],
+            ['name' => 'Lychee Flavor', 'price' => 0.00, 'sort_order' => 6],
         ];
     }
 }
