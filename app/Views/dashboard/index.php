@@ -126,7 +126,7 @@ $trendArrow = static fn (string $direction): string => $direction === 'down' ? '
                 <div class="dash-card-head">
                     <div>
                         <h2>Sales Overview</h2>
-                        <p>Net revenue <span data-period-caption><?= e(strtolower($dash['periodLabel'] ?? 'today')) ?></span> · after approved refunds</p>
+                        <p>Net revenue <span data-period-caption><?= e($dash['periodCaption'] ?? strtolower($dash['periodLabel'] ?? 'today')) ?></span> · after approved refunds</p>
                     </div>
                     <span class="dash-series-key"><span></span> Net sales</span>
                 </div>
@@ -144,7 +144,7 @@ $trendArrow = static fn (string $direction): string => $direction === 'down' ? '
                 <div class="dash-card-head">
                     <div>
                         <h2>Order Workflow</h2>
-                        <p>Order distribution <span data-period-caption><?= e(strtolower($dash['periodLabel'] ?? 'today')) ?></span></p>
+                        <p>Order distribution <span data-period-caption><?= e($dash['periodCaption'] ?? strtolower($dash['periodLabel'] ?? 'today')) ?></span></p>
                     </div>
                 </div>
                 <div class="card-body dash-donut-body">
@@ -177,7 +177,7 @@ $trendArrow = static fn (string $direction): string => $direction === 'down' ? '
                 <div class="dash-card-head">
                     <div>
                         <h2>Top-Selling Drinks</h2>
-                        <p>Best performers <span data-period-caption><?= e(strtolower($dash['periodLabel'] ?? 'today')) ?></span></p>
+                        <p>Best performers <span data-period-caption><?= e($dash['periodCaption'] ?? strtolower($dash['periodLabel'] ?? 'today')) ?></span></p>
                     </div>
                     <a class="dash-link" href="<?= e(site_url('pos')) ?>">Open POS →</a>
                 </div>

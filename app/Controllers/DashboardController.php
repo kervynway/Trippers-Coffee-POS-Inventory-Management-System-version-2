@@ -62,7 +62,7 @@ class DashboardController extends BaseController
         $now = new DateTimeImmutable('now');
 
         $start = match ($period) {
-            'week'  => $now->modify('monday this week')->setTime(0, 0, 0),
+            'week'  => $now->modify('-' . (int) $now->format('w') . ' days')->setTime(0, 0, 0),
             'month' => $now->modify('first day of this month')->setTime(0, 0, 0),
             'year'  => $now->modify('first day of january this year')->setTime(0, 0, 0),
             default => $now->setTime(0, 0, 0),
@@ -376,6 +376,7 @@ class DashboardController extends BaseController
         return [
             'period'            => $period,
             'periodLabel'       => self::PERIOD_LABELS[$period],
+            'periodCaption'     => $this->periodCaption($period, $startDate, $now),
             'comparisonLabel'   => self::COMPARISON_LABELS[$period],
             'generatedDate'     => $now->format('l, F j, Y'),
             'generatedTime'     => $now->format('g:i A') . ' PHT',
@@ -403,5 +404,15 @@ class DashboardController extends BaseController
             'inventoryUrl'      => site_url('admin/inventory'),
             'refreshedAt'       => $now->format('Y-m-d H:i:s'),
         ];
+    }
+
+    private function periodCaption(string $period, DateTimeImmutable $startDate, DateTimeImmutable $now): string
+    {
+        return match ($period) {
+            'week'  => $startDate->format('M j') . ' – ' . $startDate->modify('+6 days')->format('M j, Y'),
+            'month' => $startDate->format('F') . ' 1–' . $startDate->modify('last day of this month')->format('j, Y'),
+            'year'  => 'This year ' . $now->format('Y'),
+            default => 'Today',
+        };
     }
 }

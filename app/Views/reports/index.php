@@ -2,15 +2,14 @@
 $report = $report ?? [];
 $period = $report['period'] ?? 'today';
 $periods = [
-    'today'  => 'Today',
-    'week'   => 'This Week',
-    'month'  => 'This Month',
-    'year'   => 'This Year',
-    'custom' => 'Custom Date Range',
+    'today' => 'Today',
+    'week'  => 'This Week',
+    'month' => 'This Month',
+    'year'  => 'This Year',
 ];
 $filters = [
-    'salesTrend' => ['label' => 'Net sales', 'color' => '#e0b45c'],
-    'topDrinks'  => ['label' => 'Drinks sold', 'color' => '#e0b45c'],
+    'salesTrend' => ['label' => 'Net sales'],
+    'topDrinks'  => ['label' => 'Drinks sold'],
 ];
 ?>
 <div class="reports-page">
@@ -20,13 +19,23 @@ $filters = [
             <p>Explore your business performance with easy-to-read insights.</p>
         </div>
         <div class="reports-controls">
-            <div class="report-filters" role="group" aria-label="Report date range">
-                <?php foreach ($periods as $key => $label): ?>
-                    <a href="<?= e(site_url('admin/reports?period=' . $key)) ?>"
-                       class="report-filter<?= $key === $period ? ' active' : '' ?>"
-                       data-period="<?= e($key) ?>"
-                       aria-pressed="<?= $key === $period ? 'true' : 'false' ?>"><?= e($label) ?></a>
-                <?php endforeach; ?>
+            <div class="reports-period-controls">
+                <div class="report-filters" role="group" aria-label="Report date range">
+                    <?php foreach ($periods as $key => $label): ?>
+                        <a href="<?= e(site_url('admin/reports?period=' . $key)) ?>"
+                           class="report-filter<?= $key === $period ? ' active' : '' ?>"
+                           data-period="<?= e($key) ?>"
+                           aria-pressed="<?= $key === $period ? 'true' : 'false' ?>"><?= e($label) ?></a>
+                    <?php endforeach; ?>
+                </div>
+                <button class="report-filter report-calendar-toggle<?= $period === 'custom' ? ' active' : '' ?>"
+                        type="button" data-period="custom" aria-label="Choose custom date range"
+                        title="Choose custom date range" aria-pressed="<?= $period === 'custom' ? 'true' : 'false' ?>">
+                    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                        <rect x="2" y="3.5" width="12" height="10.5" rx="1.5"></rect>
+                        <path d="M5 2v3M11 2v3M2 6.5h12"></path>
+                    </svg>
+                </button>
             </div>
             <div class="reports-range" data-custom-range<?= $period === 'custom' ? '' : ' hidden' ?>>
                 <input class="report-date" type="date" aria-label="Start date" data-range-start value="<?= e($report['startText'] ?? date('Y-m-d')) ?>">
@@ -45,7 +54,7 @@ $filters = [
                         <h2>Sales Trend</h2>
                         <p>Net revenue <span data-report-range><?= e($report['rangeLabel'] ?? '') ?></span></p>
                     </div>
-                    <span class="report-key"><span style="background-color: <?= e($filters['salesTrend']['color']) ?>"></span> <?= e($filters['salesTrend']['label']) ?></span>
+                    <span class="report-key"><span></span> <?= e($filters['salesTrend']['label']) ?></span>
                 </div>
                 <div class="card-body">
                     <div class="report-chart-wrap">
@@ -95,7 +104,7 @@ $filters = [
                         <h2>Top-Selling Drinks</h2>
                         <p>Quantity sold <span data-report-range><?= e($report['rangeLabel'] ?? '') ?></span></p>
                     </div>
-                    <span class="report-key"><span style="background-color: <?= e($filters['topDrinks']['color']) ?>"></span> <?= e($filters['topDrinks']['label']) ?></span>
+                    <span class="report-key"><span></span> <?= e($filters['topDrinks']['label']) ?></span>
                 </div>
                 <div class="card-body">
                     <div class="report-chart-wrap">

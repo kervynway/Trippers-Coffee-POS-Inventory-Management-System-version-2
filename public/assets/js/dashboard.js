@@ -88,7 +88,7 @@
             element.textContent = data.comparisonLabel;
         });
         document.querySelectorAll('[data-period-caption]').forEach((element) => {
-            element.textContent = data.periodLabel.toLowerCase();
+            element.textContent = data.periodCaption || data.periodLabel.toLowerCase();
         });
 
         [['sales', data.salesTrend], ['orders', data.ordersTrend]].forEach(([key, trend]) => {

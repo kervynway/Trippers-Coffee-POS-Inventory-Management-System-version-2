@@ -67,7 +67,7 @@ class ReportController extends BaseController
             }
         } else {
             $startDate = match ($period) {
-                'week'  => $now->modify('monday this week')->setTime(0, 0, 0),
+                'week'  => $now->modify('-' . (int) $now->format('w') . ' days')->setTime(0, 0, 0),
                 'month' => $now->modify('first day of this month')->setTime(0, 0, 0),
                 'year'  => $now->modify('first day of january this year')->setTime(0, 0, 0),
                 default => $now->setTime(0, 0, 0),
@@ -304,7 +304,7 @@ class ReportController extends BaseController
             'period'      => $range['period'],
             'startText'   => $startDate->format('Y-m-d'),
             'endText'     => $endDate->format('Y-m-d'),
-            'rangeLabel'  => $startDate->format('M j, Y') . ' – ' . $endDate->format('M j, Y'),
+            'rangeLabel'  => $this->rangeLabel($range['period'], $startDate, $endDate),
             'salesChart'  => [
                 'labels'     => $labels,
                 'fullLabels' => $fullLabels,
@@ -316,6 +316,17 @@ class ReportController extends BaseController
             'categories'  => $categories,
             'updatedAt'   => date('g:i A'),
         ];
+    }
+
+    private function rangeLabel(string $period, \DateTimeImmutable $startDate, \DateTimeImmutable $endDate): string
+    {
+        return match ($period) {
+            'today' => 'Today',
+            'week'  => $startDate->format('M j') . ' – ' . $startDate->modify('+6 days')->format('M j, Y'),
+            'month' => $startDate->format('F') . ' 1–' . $startDate->modify('last day of this month')->format('j, Y'),
+            'year'  => 'This year ' . $startDate->format('Y'),
+            default => $startDate->format('M j, Y') . ' – ' . $endDate->format('M j, Y'),
+        };
     }
 
     public function printView(): string

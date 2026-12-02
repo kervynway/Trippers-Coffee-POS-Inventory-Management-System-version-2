@@ -66,7 +66,7 @@ $nav = static function (string $url, string $label) use ($activeNav): void {
                     <div class="nav-section">Owner</div>
                     <?php $nav('admin/inventory', 'Inventory'); ?>
                     <?php $nav('admin/catalog', 'Catalog & Recipes'); ?>
-                    <?php $nav('admin/reports', 'Reports & Backup'); ?>
+                    <?php $nav('admin/reports', 'Reports'); ?>
                     <?php $nav('admin/users', 'Users'); ?>
                     <?php $nav('admin/activity', 'Activity Log'); ?>
                 <?php endif; ?>

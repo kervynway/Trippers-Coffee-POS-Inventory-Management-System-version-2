@@ -18,8 +18,10 @@
         return;
     }
 
-    const GOLD = '#e0b45c';
     let requestToken = 0;
+    let chartAnimationFrame = null;
+    let chartAnimationTimer = null;
+    let chartProgress = 1;
 
     const money = (value) => '₱' + Number(value || 0).toLocaleString('en-US', {
         minimumFractionDigits: 2,
@@ -68,7 +70,8 @@
 
     const drawEmpty = (ctx, width, height, message) => {
         ctx.font = '12px "Segoe UI", Roboto, sans-serif';
-        ctx.fillStyle = 'rgba(182, 161, 138, .95)';
+        ctx.fillStyle = getComputedStyle(document.querySelector('.reports-page'))
+            .getPropertyValue('--report-chart-axis').trim();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(message, width / 2, height / 2);
@@ -132,28 +135,28 @@
     const salesPoints = [];
     let salesHover = -1;
 
-    function drawSalesTrend() {
+    function drawSalesTrend(progress = chartProgress) {
         const canvas = document.getElementById('salesTrendChart');
         if (!canvas) return;
 
         const { ctx, width, height } = prepareCanvas(canvas);
+        const theme = getComputedStyle(document.querySelector('.reports-page'));
+        const chartGrid = theme.getPropertyValue('--report-chart-grid').trim();
+        const chartAxis = theme.getPropertyValue('--report-chart-axis').trim();
+        const chartFill = theme.getPropertyValue('--report-chart-fill').trim();
+        const chartFillEnd = theme.getPropertyValue('--report-chart-fill-end').trim();
+        const chartLine = theme.getPropertyValue('--report-chart-line').trim();
+        const chartPoint = theme.getPropertyValue('--report-chart-point').trim();
         const values = state.salesChart.values.map(Number);
         const labels = state.salesChart.labels;
         const fullLabels = state.salesChart.fullLabels;
-
-        if (!values.length || values.every((value) => value === 0)) {
-            salesPoints.length = 0;
-            drawEmpty(ctx, width, height, 'No sales recorded in this range.');
-            return;
-        }
-
         const pad = { left: 62, right: 14, top: 18, bottom: 34 };
         const plotWidth = Math.max(1, width - pad.left - pad.right);
         const plotHeight = Math.max(1, height - pad.top - pad.bottom);
         const baseline = pad.top + plotHeight;
-        const maxValue = Math.max(...values);
+        const maxValue = Math.max(0, ...values);
         const step = niceStep(maxValue / 4);
-        const axisMax = Math.max(step, Math.ceil(maxValue / step) * step);
+        const axisMax = maxValue > 0 ? Math.max(step, Math.ceil(maxValue / step) * step) : 1;
         const lines = Math.round(axisMax / step);
 
         ctx.font = '11px "Segoe UI", Roboto, sans-serif';
@@ -164,11 +167,17 @@
             ctx.beginPath();
             ctx.moveTo(pad.left, y + 0.5);
             ctx.lineTo(width - pad.right, y + 0.5);
-            ctx.strokeStyle = 'rgba(247, 236, 218, 0.09)';
+            ctx.strokeStyle = chartGrid;
             ctx.lineWidth = 1;
             ctx.stroke();
-            ctx.fillStyle = 'rgba(182, 161, 138, .95)';
+            ctx.fillStyle = chartAxis;
             ctx.fillText(compactMoney(i * step), pad.left - 10, y);
+        }
+
+        if (!values.length || values.every((value) => value === 0)) {
+            salesPoints.length = 0;
+            drawEmpty(ctx, width, height, 'No sales recorded in this range.');
+            return;
         }
 
         salesPoints.length = 0;
@@ -180,51 +189,70 @@
             salesPoints.push({ x, y, value, label: labels[index], full: fullLabels[index] });
         });
 
-        const fill = ctx.createLinearGradient(0, pad.top, 0, baseline);
-        fill.addColorStop(0, 'rgba(224, 180, 92, 0.28)');
-        fill.addColorStop(1, 'rgba(224, 180, 92, 0)');
-        ctx.beginPath();
-        ctx.moveTo(salesPoints[0].x, baseline);
-        salesPoints.forEach((point) => ctx.lineTo(point.x, point.y));
-        ctx.lineTo(salesPoints[salesPoints.length - 1].x, baseline);
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
+        const clampedProgress = Math.max(0, Math.min(1, progress));
+        let visiblePoints = clampedProgress === 0 ? [] : salesPoints;
+        if (salesPoints.length > 1 && clampedProgress > 0 && clampedProgress < 1) {
+            const position = (salesPoints.length - 1) * clampedProgress;
+            const lastIndex = Math.floor(position);
+            const fraction = position - lastIndex;
+            visiblePoints = salesPoints.slice(0, lastIndex + 1);
+            if (lastIndex < salesPoints.length - 1 && fraction > 0) {
+                const from = salesPoints[lastIndex];
+                const to = salesPoints[lastIndex + 1];
+                visiblePoints.push({
+                    x: from.x + (to.x - from.x) * fraction,
+                    y: from.y + (to.y - from.y) * fraction,
+                });
+            }
+        }
 
-        ctx.beginPath();
-        salesPoints.forEach((point, index) => {
-            if (index === 0) ctx.moveTo(point.x, point.y);
-            else ctx.lineTo(point.x, point.y);
-        });
-        ctx.strokeStyle = GOLD;
-        ctx.lineWidth = 2.5;
-        ctx.lineJoin = 'round';
-        ctx.stroke();
-
-        salesPoints.forEach((point, index) => {
+        if (visiblePoints.length) {
+            const fill = ctx.createLinearGradient(0, pad.top, 0, baseline);
+            fill.addColorStop(0, chartFill);
+            fill.addColorStop(1, chartFillEnd);
             ctx.beginPath();
-            ctx.arc(point.x, point.y, index === salesHover ? 5.5 : 3, 0, Math.PI * 2);
-            ctx.fillStyle = index === salesHover ? GOLD : '#291b12';
+            ctx.moveTo(visiblePoints[0].x, baseline);
+            visiblePoints.forEach((point) => ctx.lineTo(point.x, point.y));
+            ctx.lineTo(visiblePoints[visiblePoints.length - 1].x, baseline);
+            ctx.closePath();
+            ctx.fillStyle = fill;
             ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = GOLD;
-            ctx.stroke();
-        });
 
-        if (salesHover >= 0 && salesHover < salesPoints.length) {
+            ctx.beginPath();
+            visiblePoints.forEach((point, index) => {
+                if (index === 0) ctx.moveTo(point.x, point.y);
+                else ctx.lineTo(point.x, point.y);
+            });
+            ctx.strokeStyle = chartLine;
+            ctx.lineWidth = 2.5;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            visiblePoints.forEach((point, index) => {
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, index === salesHover ? 5.5 : 3, 0, Math.PI * 2);
+                ctx.fillStyle = index === salesHover ? chartLine : chartPoint;
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = chartLine;
+                ctx.stroke();
+            });
+        }
+
+        if (clampedProgress >= 1 && salesHover >= 0 && salesHover < salesPoints.length) {
             const point = salesPoints[salesHover];
             ctx.beginPath();
             ctx.setLineDash([4, 4]);
             ctx.moveTo(point.x, pad.top);
             ctx.lineTo(point.x, baseline);
-            ctx.strokeStyle = 'rgba(224, 180, 92, 0.45)';
+            ctx.strokeStyle = chartLine;
             ctx.lineWidth = 1;
             ctx.stroke();
             ctx.setLineDash([]);
         }
 
         ctx.font = '10px "Segoe UI", Roboto, sans-serif';
-        ctx.fillStyle = 'rgba(182, 161, 138, .95)';
+        ctx.fillStyle = chartAxis;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         const maxLabels = Math.max(2, Math.floor(plotWidth / 62));
@@ -238,19 +266,22 @@
 
     const donutHits = {};
 
-    function drawDonut(canvasId, items, total, key, emptyMessage) {
+    function drawDonut(canvasId, items, total, key, emptyMessage, progress = chartProgress) {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return;
 
         const { ctx, width, height } = prepareCanvas(canvas);
         const geometry = { cx: width / 2, cy: height / 2, radius: Math.min(width, height) / 2 - 14, lineWidth: 24 };
         const hits = [];
-        donutHits[key] = { hits, geometry };
+        const clampedProgress = Math.max(0, Math.min(1, progress));
+        const chartEmpty = getComputedStyle(document.querySelector('.reports-page'))
+            .getPropertyValue('--report-chart-empty').trim();
+        donutHits[key] = { hits, geometry, progress: clampedProgress };
 
         if (!total || !items.length) {
             ctx.beginPath();
-            ctx.arc(geometry.cx, geometry.cy, geometry.radius, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(247, 236, 218, 0.1)';
+            ctx.arc(geometry.cx, geometry.cy, geometry.radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clampedProgress);
+            ctx.strokeStyle = chartEmpty;
             ctx.lineWidth = geometry.lineWidth;
             ctx.stroke();
             drawEmpty(ctx, width, height, emptyMessage);
@@ -258,23 +289,29 @@
         }
 
         let start = -Math.PI / 2;
+        let remainingSweep = Math.PI * 2 * clampedProgress;
         items.forEach((item) => {
             if (!item.value) return;
-            const sweep = (item.value / total) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.arc(geometry.cx, geometry.cy, geometry.radius, start + 0.02, start + sweep - 0.02);
-            ctx.strokeStyle = item.color;
-            ctx.lineWidth = geometry.lineWidth;
-            ctx.stroke();
-            hits.push({ start, end: start + sweep, item });
+            const fullSweep = (item.value / total) * Math.PI * 2;
+            const sweep = Math.min(fullSweep, remainingSweep);
+            if (sweep > 0) {
+                const inset = Math.min(0.02, sweep / 4);
+                ctx.beginPath();
+                ctx.arc(geometry.cx, geometry.cy, geometry.radius, start + inset, start + sweep - inset);
+                ctx.strokeStyle = item.color;
+                ctx.lineWidth = geometry.lineWidth;
+                ctx.stroke();
+                hits.push({ start, end: start + sweep, item });
+            }
             start += sweep;
+            remainingSweep -= sweep;
         });
     }
 
     function handleDonutHover(key, canvasId, tooltipId, event, formatter) {
         const canvas = document.getElementById(canvasId);
         const data = donutHits[key];
-        if (!canvas || !data || !data.hits.length) return;
+        if (!canvas || !data || data.progress < 1 || !data.hits.length) return;
 
         const bounds = canvas.getBoundingClientRect();
         const dx = event.clientX - bounds.left - data.geometry.cx;
@@ -301,14 +338,19 @@
 
     const drinkBars = [];
 
-    function drawTopDrinks() {
+    function drawTopDrinks(progress = chartProgress) {
         const canvas = document.getElementById('topDrinksChart');
         if (!canvas) return;
 
         const items = state.topDrinks;
-        canvas.style.height = Math.max(240, items.length * 36 + 34) + 'px';
+        canvas.style.height = '300px';
 
         const { ctx, width, height } = prepareCanvas(canvas);
+        const theme = getComputedStyle(document.querySelector('.reports-page'));
+        const chartGrid = theme.getPropertyValue('--report-chart-grid').trim();
+        const chartAxis = theme.getPropertyValue('--report-chart-axis').trim();
+        const chartTrack = theme.getPropertyValue('--report-chart-track').trim();
+        const chartBar = theme.getPropertyValue('--report-chart-bar').trim();
         drinkBars.length = 0;
 
         if (!items.length) {
@@ -316,42 +358,126 @@
             return;
         }
 
-        const labelWidth = Math.min(150, Math.max(90, width * 0.3));
-        const padRight = 44;
-        const plotWidth = Math.max(1, width - labelWidth - padRight);
-        const rowHeight = (height - 20) / items.length;
-        const max = Math.max(...items.map((item) => Number(item.qty)), 1);
+        const pad = { left: 48, right: 14, top: 18, bottom: 54 };
+        const plotWidth = Math.max(1, width - pad.left - pad.right);
+        const plotHeight = Math.max(1, height - pad.top - pad.bottom);
+        const baseline = pad.top + plotHeight;
+        const max = Math.max(...items.map((item) => Number(item.qty)), 0);
+        const step = max <= 50 ? 10 : 25;
+        const axisMax = max <= 50 ? 50 : Math.max(100, Math.ceil(max / step) * step);
+        const tickCount = axisMax / step;
+        const groupWidth = plotWidth / items.length;
+        const barWidth = Math.min(34, groupWidth * 0.58);
+        const clampedProgress = Math.max(0, Math.min(1, progress));
+
+        ctx.font = '10px "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let tick = 0; tick <= tickCount; tick++) {
+            const value = tick * step;
+            const y = baseline - (value / axisMax) * plotHeight;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y + 0.5);
+            ctx.lineTo(width - pad.right, y + 0.5);
+            ctx.strokeStyle = chartGrid;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = chartAxis;
+            ctx.fillText(String(value), pad.left - 8, y);
+        }
 
         ctx.font = '11px "Segoe UI", Roboto, sans-serif';
-        ctx.textBaseline = 'middle';
-
         items.forEach((item, index) => {
-            const y = 10 + index * rowHeight + rowHeight / 2;
-            const barWidth = Math.max(2, (Number(item.qty) / max) * plotWidth);
+            const centerX = pad.left + groupWidth * (index + 0.5);
+            const barHeight = (Number(item.qty) / axisMax) * plotHeight * clampedProgress;
+            const x = centerX - barWidth / 2;
+            const y = baseline - barHeight;
 
-            ctx.fillStyle = 'rgba(182, 161, 138, .95)';
-            ctx.textAlign = 'left';
+            ctx.fillStyle = chartTrack;
+            ctx.fillRect(x, pad.top, barWidth, plotHeight);
+            if (barHeight > 0) {
+                ctx.fillStyle = chartBar;
+                ctx.fillRect(x, y, barWidth, barHeight);
+            }
+
+            if (clampedProgress >= 1) {
+                ctx.fillStyle = chartAxis;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(String(item.qty), centerX, Math.max(pad.top + 10, y - 4));
+            }
+
+            ctx.fillStyle = chartAxis;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
             let label = item.name;
-            while (label.length > 2 && ctx.measureText(label).width > labelWidth - 10) {
+            const labelMaxWidth = Math.max(10, groupWidth - 4);
+            while (label.length > 2 && ctx.measureText(label).width > labelMaxWidth) {
                 label = label.slice(0, -2) + '…';
             }
-            ctx.fillText(label, 0, y);
+            ctx.fillText(label, centerX, baseline + 10);
 
-            ctx.fillStyle = 'rgba(247, 236, 218, 0.07)';
-            ctx.fillRect(labelWidth, y - 9, plotWidth, 18);
-
-            ctx.fillStyle = GOLD;
-            ctx.fillRect(labelWidth, y - 9, barWidth, 18);
-
-            ctx.fillStyle = '#f7ecda';
-            ctx.textAlign = 'left';
-            ctx.fillText(String(item.qty), labelWidth + barWidth + 8, y);
-
-            drinkBars.push({ x: labelWidth, y: y - 12, width: plotWidth, height: 24, item });
+            drinkBars.push({ x, y: pad.top, width: barWidth, height: plotHeight, item });
         });
     }
 
-    function renderAll() {
+    function drawCharts(progress = chartProgress, statusItems, categoryItems) {
+        drawSalesTrend(progress);
+        drawDonut('orderStatusChart', statusItems, state.statusTotal, 'status', 'No orders recorded in this range.', progress);
+        drawTopDrinks(progress);
+        drawDonut('categoryChart', categoryItems, state.categories.reduce((sum, item) => sum + item.value, 0), 'category', 'No revenue recorded in this range.', progress);
+    }
+
+    function animateCharts(statusItems, categoryItems) {
+        if (chartAnimationFrame !== null) {
+            window.cancelAnimationFrame(chartAnimationFrame);
+            chartAnimationFrame = null;
+        }
+        if (chartAnimationTimer !== null) {
+            window.clearTimeout(chartAnimationTimer);
+            chartAnimationTimer = null;
+        }
+
+        const centers = document.querySelectorAll('.report-donut-center');
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            chartProgress = 1;
+            drawCharts(1, statusItems, categoryItems);
+            centers.forEach((center) => center.classList.remove('report-center-waiting', 'report-center-reveal'));
+            return;
+        }
+
+        chartProgress = 0;
+        centers.forEach((center) => {
+            center.classList.remove('report-center-reveal');
+            center.classList.add('report-center-waiting');
+        });
+        drawCharts(0, statusItems, categoryItems);
+
+        chartAnimationTimer = window.setTimeout(() => {
+            chartAnimationTimer = null;
+            const duration = 950;
+            const startedAt = performance.now();
+            const frame = (now) => {
+                const rawProgress = Math.min(1, (now - startedAt) / duration);
+                chartProgress = 1 - Math.pow(1 - rawProgress, 3);
+                drawCharts(chartProgress, statusItems, categoryItems);
+
+                if (rawProgress < 1) {
+                    chartAnimationFrame = window.requestAnimationFrame(frame);
+                    return;
+                }
+
+                chartAnimationFrame = null;
+                centers.forEach((center) => {
+                    center.classList.remove('report-center-waiting');
+                    center.classList.add('report-center-reveal');
+                });
+            };
+            chartAnimationFrame = window.requestAnimationFrame(frame);
+        }, 3000);
+    }
+
+    function renderAll(animate = false) {
         renderStatusLegend();
         renderCategoryLegend();
         document.querySelectorAll('[data-report-range]').forEach((element) => {
@@ -370,10 +496,23 @@
             category,
         }));
 
-        drawSalesTrend();
-        drawDonut('orderStatusChart', statusItems, state.statusTotal, 'status', 'No orders recorded in this range.');
-        drawTopDrinks();
-        drawDonut('categoryChart', categoryItems, state.categories.reduce((sum, item) => sum + item.value, 0), 'category', 'No revenue recorded in this range.');
+        if (animate) {
+            animateCharts(statusItems, categoryItems);
+        } else {
+            if (chartAnimationTimer !== null) {
+                window.clearTimeout(chartAnimationTimer);
+                chartAnimationTimer = null;
+            }
+            if (chartAnimationFrame !== null) {
+                window.cancelAnimationFrame(chartAnimationFrame);
+                chartAnimationFrame = null;
+            }
+            chartProgress = 1;
+            drawCharts(1, statusItems, categoryItems);
+            document.querySelectorAll('.report-donut-center').forEach((center) => {
+                center.classList.remove('report-center-waiting', 'report-center-reveal');
+            });
+        }
 
         hideTooltip('salesTrendTooltip');
         hideTooltip('topDrinksTooltip');
@@ -398,7 +537,7 @@
         });
     }
 
-    async function refresh(params) {
+    async function refresh(params, animate = false) {
         const token = ++requestToken;
         const query = new URLSearchParams(params).toString();
         try {
@@ -411,7 +550,7 @@
             state = next;
             setActivePeriod(state.period);
             salesHover = -1;
-            renderAll();
+            renderAll(animate);
 
             try {
                 const queryParams = new URLSearchParams(stateParams()).toString();
@@ -425,6 +564,10 @@
     const salesCanvas = document.getElementById('salesTrendChart');
     if (salesCanvas) {
         salesCanvas.addEventListener('mousemove', (event) => {
+            if (chartProgress < 1) {
+                hideTooltip('salesTrendTooltip');
+                return;
+            }
             if (!salesPoints.length) return;
             const bounds = salesCanvas.getBoundingClientRect();
             const x = event.clientX - bounds.left;
@@ -459,6 +602,10 @@
     const drinksCanvas = document.getElementById('topDrinksChart');
     if (drinksCanvas) {
         drinksCanvas.addEventListener('mousemove', (event) => {
+            if (chartProgress < 1) {
+                hideTooltip('topDrinksTooltip');
+                return;
+            }
             const bounds = drinksCanvas.getBoundingClientRect();
             const x = event.clientX - bounds.left;
             const y = event.clientY - bounds.top;
@@ -496,7 +643,7 @@
                 return;
             }
             if (range) range.hidden = true;
-            refresh({ period });
+            refresh({ period }, true);
         });
     });
 
@@ -506,7 +653,7 @@
             const start = document.querySelector('[data-range-start]')?.value;
             const end = document.querySelector('[data-range-end]')?.value;
             if (!start || !end) return;
-            refresh({ period: 'custom', start, end });
+            refresh({ period: 'custom', start, end }, true);
         });
     }
 
@@ -516,7 +663,26 @@
         resizeFrame = window.requestAnimationFrame(renderAll);
     });
 
-    renderAll();
+    const themeObserver = new MutationObserver(() => {
+        const statusItems = state.statuses.map((status) => ({
+            value: status.value,
+            color: status.color,
+            tooltipLabel: status.label,
+        }));
+        const categoryItems = state.categories.map((category) => ({
+            value: category.value,
+            color: category.color,
+            tooltipLabel: category.name,
+            category,
+        }));
+        drawCharts(chartProgress, statusItems, categoryItems);
+    });
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+    });
+
+    renderAll(true);
     window.setInterval(() => {
         if (!document.hidden) refresh(stateParams());
     }, 30000);
