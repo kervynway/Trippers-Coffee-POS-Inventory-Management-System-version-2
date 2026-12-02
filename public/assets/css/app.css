@@ -958,9 +958,11 @@ html[data-theme="dark"] .password-toggle:focus-visible {
     --dash-red: #a33b32;
     --dash-orange: #92530b;
     --dash-link-hover: #6f4429;
+    --dash-chart-line: #6f4429;
     --dash-chart-grid: rgba(59, 36, 23, .12);
     --dash-chart-axis: #806b56;
-    --dash-chart-fill: rgba(132, 85, 22, .18);
+    --dash-chart-fill: rgba(111, 68, 41, .70);
+    --dash-chart-fill-end: rgba(111, 68, 41, 0);
     --dash-chart-point: #fffdf8;
     --dash-chart-empty: rgba(59, 36, 23, .12);
     --dash-tooltip-bg: #fffdf8;
@@ -1004,9 +1006,11 @@ html[data-theme="dark"] .dashboard-page {
     --dash-red: #e88573;
     --dash-orange: #e6a24b;
     --dash-link-hover: #f0d59a;
+    --dash-chart-line: #e0b45c;
     --dash-chart-grid: rgba(247, 236, 218, .09);
     --dash-chart-axis: rgba(185, 165, 142, .95);
     --dash-chart-fill: rgba(224, 180, 92, .28);
+    --dash-chart-fill-end: rgba(224, 180, 92, 0);
     --dash-chart-point: #2a1c13;
     --dash-chart-empty: rgba(247, 236, 218, .1);
     --dash-tooltip-bg: #120c08;
@@ -1138,7 +1142,7 @@ html[data-theme="dark"] .dashboard-page .dash-period.active {
 .dash-card-head p { margin: 5px 0 0; color: var(--dash-muted); font-size: 11px; }
 .dash-card-head p span { color: var(--dash-gold); font-weight: 600; }
 .dash-series-key { display: inline-flex; align-items: center; gap: 7px; color: var(--dash-muted); font-size: 11px; white-space: nowrap; }
-.dash-series-key span { width: 16px; height: 3px; border-radius: 2px; background: var(--dash-gold); }
+.dash-series-key span { width: 16px; height: 3px; border-radius: 2px; background: var(--dash-chart-line); }
 .dash-link { font-size: 12px; font-weight: 700; white-space: nowrap; }
 
 .dash-sales-body { display: flex; flex-direction: column; }
@@ -1164,8 +1168,8 @@ html[data-theme="dark"] .dashboard-page .dash-period.active {
 .dash-tooltip-value { color: var(--dash-gold); font-size: 13px; font-weight: 700; }
 
 .dash-donut-body { display: flex; align-items: center; }
-.dash-donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; width: 100%; }
-.dash-donut-holder { position: relative; width: 212px; height: 212px; flex: 0 0 212px; margin-inline: auto; }
+.dash-donut-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; width: 100%; }
+.dash-donut-holder { position: relative; width: 212px; height: 212px; flex: 0 0 212px; }
 .dash-donut-canvas { display: block; width: 212px; height: 212px; }
 .dash-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .dash-donut-center.dash-center-waiting { opacity: 0; }
@@ -1176,7 +1180,7 @@ html[data-theme="dark"] .dashboard-page .dash-period.active {
     from { opacity: 0; transform: scale(.92); }
     to { opacity: 1; transform: scale(1); }
 }
-.dash-legend { display: flex; flex: 1 1 160px; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dash-legend { display: flex; flex: 0 1 230px; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .dash-legend li { display: flex; align-items: center; gap: 9px; font-size: 12px; }
 .dash-legend-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; }
 .dash-legend-label { color: var(--dash-muted); }
@@ -1218,7 +1222,6 @@ html[data-theme="dark"] .dashboard-page .dash-period.active {
 
 @media (max-width: 991.98px) {
     .dash-welcome, .dash-welcome-side { align-items: flex-start; }
-    .dash-donut-wrap { justify-content: center; }
     .dash-legend { flex-basis: 100%; }
 }
 

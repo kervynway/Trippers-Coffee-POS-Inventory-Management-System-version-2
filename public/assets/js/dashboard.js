@@ -208,8 +208,9 @@
         const chartGrid = theme.getPropertyValue('--dash-chart-grid').trim();
         const chartAxis = theme.getPropertyValue('--dash-chart-axis').trim();
         const chartFill = theme.getPropertyValue('--dash-chart-fill').trim();
+        const chartFillEnd = theme.getPropertyValue('--dash-chart-fill-end').trim();
         const chartPoint = theme.getPropertyValue('--dash-chart-point').trim();
-        const gold = theme.getPropertyValue('--dash-gold').trim();
+        const chartLine = theme.getPropertyValue('--dash-chart-line').trim();
         const values = state.chart.values.map(Number);
         const labels = state.chart.labels;
         const fullLabels = state.chart.fullLabels;
@@ -218,7 +219,7 @@
         const plotHeight = Math.max(1, height - pad.top - pad.bottom);
         const baseline = pad.top + plotHeight;
 
-        const maxValue = Math.max(0, ...values);
+        const maxValue = Math.max(0, ...values, Number(state.chart.scaleMax) || 0);
         let axisMax;
         let ticks;
         if (maxValue <= 1000) {
@@ -259,8 +260,8 @@
         });
 
         const clampedProgress = Math.max(0, Math.min(1, progress));
-        let visiblePoints = salesPoints;
-        if (salesPoints.length > 1 && clampedProgress < 1) {
+        let visiblePoints = clampedProgress === 0 ? [] : salesPoints;
+        if (salesPoints.length > 1 && clampedProgress > 0 && clampedProgress < 1) {
             const position = (salesPoints.length - 1) * clampedProgress;
             const lastIndex = Math.floor(position);
             const fraction = position - lastIndex;
@@ -278,7 +279,7 @@
         if (visiblePoints.length) {
             const fill = ctx.createLinearGradient(0, pad.top, 0, baseline);
             fill.addColorStop(0, chartFill);
-            fill.addColorStop(1, 'rgba(224, 180, 92, 0)');
+            fill.addColorStop(1, chartFillEnd);
             ctx.beginPath();
             ctx.moveTo(visiblePoints[0].x, baseline);
             visiblePoints.forEach((point) => ctx.lineTo(point.x, point.y));
@@ -292,7 +293,7 @@
                 if (index === 0) ctx.moveTo(point.x, point.y);
                 else ctx.lineTo(point.x, point.y);
             });
-            ctx.strokeStyle = gold;
+            ctx.strokeStyle = chartLine;
             ctx.lineWidth = 2.5;
             ctx.lineJoin = 'round';
             ctx.stroke();
@@ -300,10 +301,10 @@
             visiblePoints.forEach((point, index) => {
                 ctx.beginPath();
                 ctx.arc(point.x, point.y, index === hoverIndex ? 5.5 : 3, 0, Math.PI * 2);
-                ctx.fillStyle = index === hoverIndex ? gold : chartPoint;
+                ctx.fillStyle = index === hoverIndex ? chartLine : chartPoint;
                 ctx.fill();
                 ctx.lineWidth = 2;
-                ctx.strokeStyle = gold;
+                ctx.strokeStyle = chartLine;
                 ctx.stroke();
             });
         }
@@ -314,7 +315,7 @@
             ctx.setLineDash([4, 4]);
             ctx.moveTo(point.x, pad.top);
             ctx.lineTo(point.x, baseline);
-            ctx.strokeStyle = gold;
+            ctx.strokeStyle = chartLine;
             ctx.globalAlpha = 0.45;
             ctx.lineWidth = 1;
             ctx.stroke();
@@ -395,6 +396,13 @@
         });
     }
 
+    function resetChartsForAnimation() {
+        drawSales(0);
+        drawDonut(0);
+        const tooltip = document.getElementById('salesTooltip');
+        if (tooltip) tooltip.hidden = true;
+    }
+
     function animateCharts() {
         if (chartAnimationFrame !== null) {
             window.cancelAnimationFrame(chartAnimationFrame);
@@ -422,6 +430,7 @@
             center.classList.remove('dash-center-reveal');
             center.classList.add('dash-center-waiting');
         }
+        resetChartsForAnimation();
 
         chartAnimationTimer = window.setTimeout(() => {
             chartAnimationTimer = null;

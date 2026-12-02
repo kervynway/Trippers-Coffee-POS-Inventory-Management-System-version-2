@@ -202,6 +202,26 @@ class DashboardController extends BaseController
         return $buckets;
     }
 
+    private function yearChartScaleMax(DateTimeImmutable $now): float
+    {
+        $start = $now->modify('first day of january this year')->setTime(0, 0, 0);
+        $expression = $this->bucketExpression('year', 'completed_at');
+        $rows = $this->db->table('orders')
+            ->select($expression . ' AS bucket, SUM(total) AS value', false)
+            ->where('status', 'completed')
+            ->where('completed_at >=', $start->format('Y-m-d H:i:s'))
+            ->where('completed_at <=', $now->format('Y-m-d H:i:s'))
+            ->groupBy('bucket')
+            ->get()->getResultArray();
+
+        $maximum = 0.0;
+        foreach ($rows as $row) {
+            $maximum = max($maximum, (float) $row['value']);
+        }
+
+        return $maximum;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -319,6 +339,15 @@ class DashboardController extends BaseController
             $chartValues[] = round(max(0, ($salesByBucket[$bucket['key']] ?? 0) - ($refundByBucket[$bucket['key']] ?? 0)), 2);
         }
 
+        $chartScaleMax = 0.0;
+        if ($period === 'year') {
+            foreach ($salesByBucket as $value) {
+                $chartScaleMax = max($chartScaleMax, $value);
+            }
+        } else {
+            $chartScaleMax = $this->yearChartScaleMax($now);
+        }
+
         $statusRows = $this->db->table('orders')
             ->select('status, COUNT(*) AS value')
             ->where('created_at >=', $start)->where('created_at <=', $end)
@@ -367,6 +396,7 @@ class DashboardController extends BaseController
                 'labels'    => $chartLabels,
                 'fullLabels'=> $chartFullLabels,
                 'values'    => $chartValues,
+                'scaleMax'  => $chartScaleMax,
             ],
             'statuses'          => $statuses,
             'statusTotal'       => array_sum(array_column($statuses, 'value')),
