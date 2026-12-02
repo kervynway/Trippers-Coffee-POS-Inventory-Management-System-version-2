@@ -18,10 +18,13 @@
         return;
     }
 
-    const GOLD = '#e0b45c';
     const ARROW = { down: '↓', flat: '→', up: '↑' };
     let requestToken = 0;
     let hoverIndex = -1;
+    let chartAnimationFrame = null;
+    let chartAnimationTimer = null;
+    let salesProgress = 1;
+    let donutProgress = 1;
 
     const money = (value) => '₱' + Number(value || 0).toLocaleString('en-US', {
         minimumFractionDigits: 2,
@@ -30,8 +33,8 @@
 
     const compactMoney = (value) => {
         if (value >= 1000000) return '₱' + (value / 1000000).toFixed(1) + 'm';
-        if (value >= 1000) return '₱' + (value / 1000).toFixed(value >= 10000 ? 0 : 1) + 'k';
-        return '₱' + Math.round(value);
+        if (value >= 10000) return '₱' + (value / 1000).toFixed(0) + 'k';
+        return '₱' + Math.round(value).toLocaleString('en-US');
     };
 
     const niceStep = (raw) => {
@@ -196,11 +199,17 @@
 
     const salesPoints = [];
 
-    function drawSales() {
+    function drawSales(progress = salesProgress) {
         const canvas = document.getElementById('salesChart');
         if (!canvas) return;
 
         const { ctx, width, height } = prepareCanvas(canvas);
+        const theme = getComputedStyle(document.querySelector('.dashboard-page'));
+        const chartGrid = theme.getPropertyValue('--dash-chart-grid').trim();
+        const chartAxis = theme.getPropertyValue('--dash-chart-axis').trim();
+        const chartFill = theme.getPropertyValue('--dash-chart-fill').trim();
+        const chartPoint = theme.getPropertyValue('--dash-chart-point').trim();
+        const gold = theme.getPropertyValue('--dash-gold').trim();
         const values = state.chart.values.map(Number);
         const labels = state.chart.labels;
         const fullLabels = state.chart.fullLabels;
@@ -209,25 +218,36 @@
         const plotHeight = Math.max(1, height - pad.top - pad.bottom);
         const baseline = pad.top + plotHeight;
 
-        const maxValue = Math.max(1, ...values);
-        const step = niceStep(maxValue / 4);
-        const axisMax = Math.max(step, Math.ceil(maxValue / step) * step);
-        const lines = Math.round(axisMax / step);
+        const maxValue = Math.max(0, ...values);
+        let axisMax;
+        let ticks;
+        if (maxValue <= 1000) {
+            axisMax = 1000;
+            ticks = [0, 250, 500, 750, 1000];
+        } else if (maxValue <= 3000) {
+            const step = 250;
+            axisMax = Math.ceil(maxValue / step) * step;
+            ticks = Array.from({ length: axisMax / step + 1 }, (_, index) => index * step);
+        } else {
+            const step = niceStep(maxValue / 8);
+            axisMax = Math.max(step, Math.ceil(maxValue / step) * step);
+            ticks = Array.from({ length: Math.round(axisMax / step) + 1 }, (_, index) => index * step);
+        }
 
         ctx.font = '11px "Segoe UI", Roboto, sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        for (let i = 0; i <= lines; i++) {
-            const y = baseline - (i / lines) * plotHeight;
+        ticks.forEach((tick) => {
+            const y = baseline - (tick / axisMax) * plotHeight;
             ctx.beginPath();
             ctx.moveTo(pad.left, y + 0.5);
             ctx.lineTo(width - pad.right, y + 0.5);
-            ctx.strokeStyle = 'rgba(247, 236, 218, 0.09)';
+            ctx.strokeStyle = chartGrid;
             ctx.lineWidth = 1;
             ctx.stroke();
-            ctx.fillStyle = 'rgba(185, 165, 142, 0.95)';
-            ctx.fillText(compactMoney(i * step), pad.left - 10, y);
-        }
+            ctx.fillStyle = chartAxis;
+            ctx.fillText(compactMoney(tick), pad.left - 10, y);
+        });
 
         salesPoints.length = 0;
         values.forEach((value, index) => {
@@ -238,53 +258,72 @@
             salesPoints.push({ x, y, value, label: labels[index], full: fullLabels[index] });
         });
 
-        if (salesPoints.length) {
+        const clampedProgress = Math.max(0, Math.min(1, progress));
+        let visiblePoints = salesPoints;
+        if (salesPoints.length > 1 && clampedProgress < 1) {
+            const position = (salesPoints.length - 1) * clampedProgress;
+            const lastIndex = Math.floor(position);
+            const fraction = position - lastIndex;
+            visiblePoints = salesPoints.slice(0, lastIndex + 1);
+            if (lastIndex < salesPoints.length - 1 && fraction > 0) {
+                const from = salesPoints[lastIndex];
+                const to = salesPoints[lastIndex + 1];
+                visiblePoints.push({
+                    x: from.x + (to.x - from.x) * fraction,
+                    y: from.y + (to.y - from.y) * fraction,
+                });
+            }
+        }
+
+        if (visiblePoints.length) {
             const fill = ctx.createLinearGradient(0, pad.top, 0, baseline);
-            fill.addColorStop(0, 'rgba(224, 180, 92, 0.28)');
+            fill.addColorStop(0, chartFill);
             fill.addColorStop(1, 'rgba(224, 180, 92, 0)');
             ctx.beginPath();
-            ctx.moveTo(salesPoints[0].x, baseline);
-            salesPoints.forEach((point) => ctx.lineTo(point.x, point.y));
-            ctx.lineTo(salesPoints[salesPoints.length - 1].x, baseline);
+            ctx.moveTo(visiblePoints[0].x, baseline);
+            visiblePoints.forEach((point) => ctx.lineTo(point.x, point.y));
+            ctx.lineTo(visiblePoints[visiblePoints.length - 1].x, baseline);
             ctx.closePath();
             ctx.fillStyle = fill;
             ctx.fill();
 
             ctx.beginPath();
-            salesPoints.forEach((point, index) => {
+            visiblePoints.forEach((point, index) => {
                 if (index === 0) ctx.moveTo(point.x, point.y);
                 else ctx.lineTo(point.x, point.y);
             });
-            ctx.strokeStyle = GOLD;
+            ctx.strokeStyle = gold;
             ctx.lineWidth = 2.5;
             ctx.lineJoin = 'round';
             ctx.stroke();
 
-            salesPoints.forEach((point, index) => {
+            visiblePoints.forEach((point, index) => {
                 ctx.beginPath();
                 ctx.arc(point.x, point.y, index === hoverIndex ? 5.5 : 3, 0, Math.PI * 2);
-                ctx.fillStyle = index === hoverIndex ? GOLD : '#2a1c13';
+                ctx.fillStyle = index === hoverIndex ? gold : chartPoint;
                 ctx.fill();
                 ctx.lineWidth = 2;
-                ctx.strokeStyle = GOLD;
+                ctx.strokeStyle = gold;
                 ctx.stroke();
             });
         }
 
-        if (hoverIndex >= 0 && hoverIndex < salesPoints.length) {
+        if (clampedProgress >= 1 && hoverIndex >= 0 && hoverIndex < salesPoints.length) {
             const point = salesPoints[hoverIndex];
             ctx.beginPath();
             ctx.setLineDash([4, 4]);
             ctx.moveTo(point.x, pad.top);
             ctx.lineTo(point.x, baseline);
-            ctx.strokeStyle = 'rgba(224, 180, 92, 0.45)';
+            ctx.strokeStyle = gold;
+            ctx.globalAlpha = 0.45;
             ctx.lineWidth = 1;
             ctx.stroke();
             ctx.setLineDash([]);
+            ctx.globalAlpha = 1;
         }
 
         ctx.font = '10px "Segoe UI", Roboto, sans-serif';
-        ctx.fillStyle = 'rgba(185, 165, 142, 0.95)';
+        ctx.fillStyle = chartAxis;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         const maxLabels = Math.max(2, Math.floor(plotWidth / 62));
@@ -315,7 +354,7 @@
         tooltip.style.top = Math.max(4, point.y - 58) + 'px';
     }
 
-    function drawDonut() {
+    function drawDonut(progress = donutProgress) {
         const canvas = document.getElementById('statusChart');
         if (!canvas) return;
 
@@ -328,33 +367,111 @@
         ctx.lineCap = 'butt';
         const total = Number(state.statusTotal) || 0;
         const segments = state.statuses.filter((status) => Number(status.value) > 0);
+        const clampedProgress = Math.max(0, Math.min(1, progress));
 
         if (!total || !segments.length) {
             ctx.beginPath();
-            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(247, 236, 218, 0.1)';
+            ctx.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clampedProgress);
+            ctx.strokeStyle = getComputedStyle(document.querySelector('.dashboard-page'))
+                .getPropertyValue('--dash-chart-empty').trim();
             ctx.stroke();
             return;
         }
 
         let start = -Math.PI / 2;
+        let remainingSweep = Math.PI * 2 * clampedProgress;
         segments.forEach((status) => {
-            const sweep = (Number(status.value) / total) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, radius, start + 0.02, start + sweep - 0.02);
-            ctx.strokeStyle = status.color;
-            ctx.stroke();
+            const fullSweep = (Number(status.value) / total) * Math.PI * 2;
+            const sweep = Math.min(fullSweep, remainingSweep);
+            if (sweep > 0) {
+                const inset = Math.min(0.02, sweep / 4);
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, start + inset, start + sweep - inset);
+                ctx.strokeStyle = status.color;
+                ctx.stroke();
+            }
             start += sweep;
+            remainingSweep -= sweep;
         });
     }
 
-    function renderAll() {
+    function animateCharts() {
+        if (chartAnimationFrame !== null) {
+            window.cancelAnimationFrame(chartAnimationFrame);
+            chartAnimationFrame = null;
+        }
+        if (chartAnimationTimer !== null) {
+            window.clearTimeout(chartAnimationTimer);
+            chartAnimationTimer = null;
+        }
+
+        const center = document.querySelector('.dash-donut-center');
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReducedMotion) {
+            salesProgress = 1;
+            donutProgress = 1;
+            drawSales();
+            drawDonut();
+            center?.classList.remove('dash-center-waiting', 'dash-center-reveal');
+            return;
+        }
+
+        salesProgress = 0;
+        donutProgress = 0;
+        if (center) {
+            center.classList.remove('dash-center-reveal');
+            center.classList.add('dash-center-waiting');
+        }
+
+        chartAnimationTimer = window.setTimeout(() => {
+            chartAnimationTimer = null;
+            const duration = 950;
+            const startedAt = performance.now();
+            const frame = (now) => {
+                const rawProgress = Math.min(1, (now - startedAt) / duration);
+                const progress = 1 - Math.pow(1 - rawProgress, 3);
+                salesProgress = progress;
+                donutProgress = progress;
+                drawSales(progress);
+                drawDonut(progress);
+
+                if (rawProgress < 1) {
+                    chartAnimationFrame = window.requestAnimationFrame(frame);
+                    return;
+                }
+
+                chartAnimationFrame = null;
+                if (center) {
+                    center.classList.remove('dash-center-waiting');
+                    center.classList.add('dash-center-reveal');
+                }
+            };
+            chartAnimationFrame = window.requestAnimationFrame(frame);
+        }, 3000);
+    }
+
+    function renderAll(animate = false) {
         renderCards(state);
         renderLegend(state);
         renderTopDrinks(state);
         renderLowStock(state);
-        drawSales();
-        drawDonut();
+        if (animate) {
+            animateCharts();
+        } else {
+            if (chartAnimationTimer !== null) {
+                window.clearTimeout(chartAnimationTimer);
+                chartAnimationTimer = null;
+            }
+            if (chartAnimationFrame !== null) {
+                window.cancelAnimationFrame(chartAnimationFrame);
+                chartAnimationFrame = null;
+            }
+            salesProgress = 1;
+            donutProgress = 1;
+            drawSales();
+            drawDonut();
+            document.querySelector('.dash-donut-center')?.classList.remove('dash-center-waiting', 'dash-center-reveal');
+        }
     }
 
     const entranceTargets = [
@@ -396,42 +513,52 @@
         });
     }
 
-    async function refresh(period, animate = false) {
+    async function refresh(period, animate = false, manual = false) {
         const token = ++requestToken;
+        const refreshButton = document.getElementById('dashboardRefresh');
+        const refreshLabel = refreshButton?.querySelector('[data-refresh-label]');
+        const refreshStatus = document.getElementById('dashboardRefreshStatus');
+        if (manual && refreshButton) {
+            refreshButton.disabled = true;
+            refreshButton.classList.add('is-loading');
+            if (refreshLabel) refreshLabel.textContent = 'Refreshing…';
+            if (refreshStatus) refreshStatus.textContent = 'Refreshing dashboard data.';
+        }
+
         try {
             const base = window.TRIPPERS_BASE || '';
             const response = await fetch(base + 'dashboard/data?period=' + encodeURIComponent(period), {
                 headers: { Accept: 'application/json' },
             });
-            if (!response.ok || token !== requestToken) return;
+            if (!response.ok) throw new Error('Dashboard refresh failed with HTTP ' + response.status + '.');
             const next = await response.json();
             if (token !== requestToken || !next || !next.chart) return;
             state = next;
             hoverIndex = -1;
-            renderAll();
+            renderAll(animate);
             if (animate) playEntrance();
+            if (manual && refreshStatus) refreshStatus.textContent = 'Dashboard data refreshed.';
         } catch (error) {
-            // Keep the last known good data if a refresh fails.
+            if (manual && refreshStatus) refreshStatus.textContent = 'Refresh failed. The last displayed data is unchanged.';
+        } finally {
+            if (manual && refreshButton) {
+                refreshButton.disabled = false;
+                refreshButton.classList.remove('is-loading');
+                if (refreshLabel) refreshLabel.textContent = 'Refresh';
+                if (refreshStatus && refreshStatus.textContent === 'Refreshing dashboard data.') {
+                    refreshStatus.textContent = 'Dashboard refresh stopped.';
+                }
+            }
         }
     }
 
-    const dateNode = document.querySelector('[data-dash-date]');
-    const timeNode = document.querySelector('[data-dash-time]');
-    const dateFormatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
-    });
-    const timeFormatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true,
-    });
-    const tick = () => {
-        const now = new Date();
-        if (dateNode) dateNode.textContent = dateFormatter.format(now);
-        if (timeNode) timeNode.textContent = timeFormatter.format(now) + ' PHT';
-    };
+    const refreshButton = document.getElementById('dashboardRefresh');
+    refreshButton?.addEventListener('click', () => refresh(state.period, true, true));
 
     const salesCanvas = document.getElementById('salesChart');
     if (salesCanvas) {
         salesCanvas.addEventListener('mousemove', (event) => {
+            if (salesProgress < 1) return;
             const bounds = salesCanvas.getBoundingClientRect();
             const x = event.clientX - bounds.left;
             let nearest = -1;
@@ -467,10 +594,17 @@
         });
     });
 
-    renderAll();
+    const themeObserver = new MutationObserver(() => {
+        drawSales();
+        drawDonut();
+    });
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+    });
+
+    renderAll(true);
     playEntrance();
-    tick();
-    window.setInterval(tick, 1000);
     bindPeriods();
     window.setInterval(() => {
         if (!document.hidden) refresh(state.period);

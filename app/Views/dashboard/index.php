@@ -28,10 +28,13 @@ $trendArrow = static fn (string $direction): string => $direction === 'down' ? '
             </div>
         </div>
         <div class="dash-welcome-side">
-            <div class="dash-datetime">
-                <span data-dash-date><?= e($dash['generatedDate'] ?? date('l, F j, Y')) ?></span>
-                <span data-dash-time><?= e($dash['generatedTime'] ?? date('g:i A') . ' PHT') ?></span>
-            </div>
+            <button type="button" class="dash-refresh" id="dashboardRefresh" aria-label="Refresh dashboard data">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 7v5h-5"/><path d="M4.93 9A8 8 0 0 1 18.5 6.5L20 12M4 17v-5h5"/><path d="M19.07 15A8 8 0 0 1 5.5 17.5L4 12"/>
+                </svg>
+                <span data-refresh-label>Refresh</span>
+            </button>
+            <span class="visually-hidden" id="dashboardRefreshStatus" aria-live="polite"></span>
             <div class="dash-periods" role="group" aria-label="Dashboard date range">
                 <?php foreach ($periods as $key => $label): ?>
                     <a href="<?= e(site_url('dashboard?period=' . $key)) ?>"
@@ -127,7 +130,7 @@ $trendArrow = static fn (string $direction): string => $direction === 'down' ? '
                     </div>
                     <span class="dash-series-key"><span></span> Net sales</span>
                 </div>
-                <div class="card-body">
+                <div class="card-body dash-sales-body">
                     <div class="dash-chart-wrap">
                         <canvas id="salesChart" class="dash-chart-canvas" role="img" aria-label="Line chart showing net sales over the selected period"></canvas>
                         <div class="dash-tooltip" id="salesTooltip" hidden></div>
