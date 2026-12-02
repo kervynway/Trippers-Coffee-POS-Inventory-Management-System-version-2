@@ -2,79 +2,83 @@
 $cupIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M17 9h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1-1 1.5-1 2.5M12 3c0 1-1 1.5-1 2.5"/></svg>';
 ?>
 <div class="loyalty-page">
-    <div class="row g-3">
-        <div class="col-lg-4">
-            <div class="card loyalty-register">
-                <div class="card-header">Register loyalty customer</div>
-                <div class="card-body">
+    <div class="card loyalty-panel">
+        <div class="loyalty-panel-head">
+            <div>
+                <h2>Digital Loyalty Cards</h2>
+                <p>Five signatures earn one free regular drink.</p>
+            </div>
+            <div class="loyalty-actions">
+                <button class="btn btn-primary btn-sm loyalty-register-trigger" type="button" data-bs-toggle="modal" data-bs-target="#registerLoyaltyCustomer">Register Customer</button>
+                <form class="loyalty-search" method="get">
+                    <input class="form-control form-control-sm" name="q" value="<?= e($search) ?>" placeholder="Search name, mobile, or handle" aria-label="Search customers">
+                    <button class="btn btn-sm btn-outline-primary">Search</button>
+                </form>
+            </div>
+        </div>
+        <div class="card-body">
+            <?php if ($customers !== []): ?>
+                <div class="row g-3 loyalty-grid">
+                    <?php foreach ($customers as $customer): ?>
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <article class="loyalty-card<?= $customer['reward_ready'] ? ' is-ready' : '' ?>">
+                                <div class="loyalty-card-top">
+                                    <span class="loyalty-avatar"><?= e($customer['initials']) ?></span>
+                                    <div class="loyalty-identity">
+                                        <strong><?= e($customer['display_name']) ?></strong>
+                                        <span><?= e($customer['phone'] ?: ($customer['social_handle'] ?: 'No contact details')) ?></span>
+                                    </div>
+                                    <?php if ($customer['reward_ready']): ?>
+                                        <span class="loyalty-ready">FREE DRINK READY</span>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="loyalty-stamps" aria-label="<?= (int) $customer['signature_count'] ?> of 5 signatures">
+                                    <?php for ($stamp = 0; $stamp < 5; $stamp++): ?>
+                                        <span class="loyalty-stamp<?= $stamp < $customer['signature_count'] ? ' filled' : '' ?>"><?= $cupIcon ?></span>
+                                    <?php endfor; ?>
+                                </div>
+
+                                <div class="loyalty-progress">
+                                    <div class="progress" role="progressbar" aria-valuenow="<?= (int) $customer['signature_count'] ?>" aria-valuemin="0" aria-valuemax="5">
+                                        <div class="progress-bar" style="width: <?= (int) $customer['progress_percent'] ?>%"></div>
+                                    </div>
+                                    <div class="loyalty-progress-text">
+                                        <span><?= (int) $customer['signature_count'] ?> / 5 signatures</span>
+                                        <span><?= $customer['reward_ready'] ? 'Reward earned' : (int) $customer['stamps_remaining'] . ' to go' ?></span>
+                                    </div>
+                                </div>
+
+                                <div class="loyalty-card-foot">
+                                    <span class="loyalty-meta"><?= (int) $customer['reward_count'] ?> claimed</span>
+                                    <button type="button" class="loyalty-history-btn" data-history-id="<?= (int) $customer['id'] ?>">View history</button>
+                                </div>
+                            </article>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <div class="loyalty-empty">No customers found.</div>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="modal fade loyalty-register-modal" id="registerLoyaltyCustomer" tabindex="-1" aria-labelledby="registerLoyaltyCustomerTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="registerLoyaltyCustomerTitle">Register Loyalty Customer</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
                     <form id="customerForm">
                         <div class="mb-2"><input class="form-control form-control-sm" name="name" placeholder="Full name" required></div>
                         <div class="mb-2"><input class="form-control form-control-sm" name="phone" placeholder="Mobile number"></div>
                         <div class="mb-2"><input class="form-control form-control-sm" name="email" placeholder="Email"></div>
                         <div class="mb-3"><input class="form-control form-control-sm" name="social_handle" placeholder="@social handle"></div>
-                        <button class="btn btn-primary btn-sm w-100">Save customer</button>
+                        <button class="btn btn-primary btn-sm w-100 loyalty-register-submit">Save customer</button>
                     </form>
-                    <div id="customerFormMessage" class="small mt-2"></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-8">
-            <div class="card loyalty-panel">
-                <div class="loyalty-panel-head">
-                    <div>
-                        <h2>Digital loyalty cards</h2>
-                        <p>Five signatures earn one free regular drink.</p>
-                    </div>
-                    <form class="loyalty-search" method="get">
-                        <input class="form-control form-control-sm" name="q" value="<?= e($search) ?>" placeholder="Search name, mobile, or handle" aria-label="Search customers">
-                        <button class="btn btn-sm btn-outline-primary">Search</button>
-                    </form>
-                </div>
-                <div class="card-body">
-                    <?php if ($customers !== []): ?>
-                        <div class="row g-3 loyalty-grid">
-                            <?php foreach ($customers as $customer): ?>
-                                <div class="col-12 col-sm-6 col-xl-4">
-                                    <article class="loyalty-card<?= $customer['reward_ready'] ? ' is-ready' : '' ?>">
-                                        <div class="loyalty-card-top">
-                                            <span class="loyalty-avatar"><?= e($customer['initials']) ?></span>
-                                            <div class="loyalty-identity">
-                                                <strong><?= e($customer['display_name']) ?></strong>
-                                                <span><?= e($customer['phone'] ?: ($customer['social_handle'] ?: 'No contact details')) ?></span>
-                                            </div>
-                                            <?php if ($customer['reward_ready']): ?>
-                                                <span class="loyalty-ready">FREE DRINK READY</span>
-                                            <?php endif; ?>
-                                        </div>
-
-                                        <div class="loyalty-stamps" aria-label="<?= (int) $customer['signature_count'] ?> of 5 signatures">
-                                            <?php for ($stamp = 0; $stamp < 5; $stamp++): ?>
-                                                <span class="loyalty-stamp<?= $stamp < $customer['signature_count'] ? ' filled' : '' ?>"><?= $cupIcon ?></span>
-                                            <?php endfor; ?>
-                                        </div>
-
-                                        <div class="loyalty-progress">
-                                            <div class="progress" role="progressbar" aria-valuenow="<?= (int) $customer['signature_count'] ?>" aria-valuemin="0" aria-valuemax="5">
-                                                <div class="progress-bar" style="width: <?= (int) $customer['progress_percent'] ?>%"></div>
-                                            </div>
-                                            <div class="loyalty-progress-text">
-                                                <span><?= (int) $customer['signature_count'] ?> / 5 signatures</span>
-                                                <span><?= $customer['reward_ready'] ? 'Reward earned' : (int) $customer['stamps_remaining'] . ' to go' ?></span>
-                                            </div>
-                                        </div>
-
-                                        <div class="loyalty-card-foot">
-                                            <span class="loyalty-meta"><?= (int) $customer['reward_count'] ?> claimed</span>
-                                            <button type="button" class="loyalty-history-btn" data-history-id="<?= (int) $customer['id'] ?>">View history</button>
-                                        </div>
-                                    </article>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php else: ?>
-                        <div class="loyalty-empty">No customers found.</div>
-                    <?php endif; ?>
+                    <div id="customerFormMessage" class="small mt-2" aria-live="polite"></div>
                 </div>
             </div>
         </div>

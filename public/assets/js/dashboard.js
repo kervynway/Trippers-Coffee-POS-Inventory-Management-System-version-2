@@ -222,7 +222,10 @@
         const maxValue = Math.max(0, ...values, Number(state.chart.scaleMax) || 0);
         let axisMax;
         let ticks;
-        if (maxValue <= 1000) {
+        if (maxValue <= 500) {
+            axisMax = 500;
+            ticks = [0, 100, 200, 300, 400, 500];
+        } else if (maxValue <= 1000) {
             axisMax = 1000;
             ticks = [0, 250, 500, 750, 1000];
         } else if (maxValue <= 3000) {

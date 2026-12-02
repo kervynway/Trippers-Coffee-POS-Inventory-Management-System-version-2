@@ -37,6 +37,31 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.querySelectorAll('.alert-dismissible').forEach((alert) => {
+        let removalTimer;
+        const finishDismissal = () => {
+            window.clearTimeout(removalTimer);
+            alert.removeEventListener('animationend', handleExitAnimation);
+            alert.remove();
+            bootstrap.Alert.getInstance(alert)?.dispose();
+        };
+        const handleExitAnimation = (event) => {
+            if (event.target === alert && event.animationName === 'alert-slide-up') {
+                finishDismissal();
+            }
+        };
+
+        alert.addEventListener('close.bs.alert', (event) => {
+            event.preventDefault();
+            if (alert.classList.contains('alert-exiting')) return;
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                finishDismissal();
+                return;
+            }
+            alert.addEventListener('animationend', handleExitAnimation);
+            alert.classList.add('alert-exiting');
+            removalTimer = window.setTimeout(finishDismissal, 400);
+        });
+
         const dismiss = () => {
             if (alert.isConnected) {
                 new bootstrap.Alert(alert).close();

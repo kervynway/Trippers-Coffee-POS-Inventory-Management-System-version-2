@@ -636,13 +636,22 @@
             event.preventDefault();
             const period = button.dataset.period;
             if (!period) return;
-            setActivePeriod(period);
             const range = document.querySelector('[data-custom-range]');
             if (period === 'custom') {
-                if (range) range.hidden = false;
+                if (!range) return;
+                const isOpen = range.hidden;
+                range.hidden = !isOpen;
+                button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                if (isOpen) {
+                    setActivePeriod(period);
+                } else if (state.period !== 'custom') {
+                    setActivePeriod(state.period);
+                }
                 return;
             }
+            setActivePeriod(period);
             if (range) range.hidden = true;
+            document.querySelector('.report-calendar-toggle')?.setAttribute('aria-expanded', 'false');
             refresh({ period }, true);
         });
     });

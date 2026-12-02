@@ -20,6 +20,15 @@ $filters = [
         </div>
         <div class="reports-controls">
             <div class="reports-period-controls">
+                <button class="report-filter report-calendar-toggle<?= $period === 'custom' ? ' active' : '' ?>"
+                        type="button" data-period="custom" aria-label="Toggle custom date range"
+                        title="Toggle custom date range" aria-pressed="<?= $period === 'custom' ? 'true' : 'false' ?>"
+                        aria-expanded="<?= $period === 'custom' ? 'true' : 'false' ?>">
+                    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                        <rect x="2" y="3.5" width="12" height="10.5" rx="1.5"></rect>
+                        <path d="M5 2v3M11 2v3M2 6.5h12"></path>
+                    </svg>
+                </button>
                 <div class="report-filters" role="group" aria-label="Report date range">
                     <?php foreach ($periods as $key => $label): ?>
                         <a href="<?= e(site_url('admin/reports?period=' . $key)) ?>"
@@ -28,14 +37,6 @@ $filters = [
                            aria-pressed="<?= $key === $period ? 'true' : 'false' ?>"><?= e($label) ?></a>
                     <?php endforeach; ?>
                 </div>
-                <button class="report-filter report-calendar-toggle<?= $period === 'custom' ? ' active' : '' ?>"
-                        type="button" data-period="custom" aria-label="Choose custom date range"
-                        title="Choose custom date range" aria-pressed="<?= $period === 'custom' ? 'true' : 'false' ?>">
-                    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                        <rect x="2" y="3.5" width="12" height="10.5" rx="1.5"></rect>
-                        <path d="M5 2v3M11 2v3M2 6.5h12"></path>
-                    </svg>
-                </button>
             </div>
             <div class="reports-range" data-custom-range<?= $period === 'custom' ? '' : ' hidden' ?>>
                 <input class="report-date" type="date" aria-label="Start date" data-range-start value="<?= e($report['startText'] ?? date('Y-m-d')) ?>">
