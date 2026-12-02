@@ -1,120 +1,144 @@
-<?php $query = http_build_query(['start' => $start, 'end' => $end]); ?>
-<div class="d-flex justify-content-between align-items-end mb-3">
-    <div><h4 class="mb-0">End-of-Day Reports</h4><div class="text-muted-small">Sales, payments, shifts, stock, and local backup.</div></div>
-    <form class="d-flex gap-2" method="get" action="<?= e(site_url('admin/reports')) ?>">
-        <input class="form-control form-control-sm" type="date" name="start" value="<?= e($start) ?>">
-        <input class="form-control form-control-sm" type="date" name="end" value="<?= e($end) ?>">
-        <button class="btn btn-sm btn-primary">Apply</button>
-    </form>
-</div>
-
-<div class="row g-3 mb-3">
-    <div class="col-md-3"><div class="card stat-card p-3"><div class="stat-label">Gross sales</div><div class="stat-value"><?= e(money($grossSales)) ?></div></div></div>
-    <div class="col-md-3"><div class="card stat-card p-3"><div class="stat-label">Approved refunds</div><div class="stat-value text-danger"><?= e(money($refundTotal)) ?></div></div></div>
-    <div class="col-md-3"><div class="card stat-card p-3"><div class="stat-label">Net sales</div><div class="stat-value"><?= e(money($netSales)) ?></div></div></div>
-    <div class="col-md-3"><div class="card stat-card p-3"><div class="stat-label">Completed orders</div><div class="stat-value"><?= (int) $orderCount ?></div></div></div>
-</div>
-
-<div class="card mb-3">
-    <div class="card-header d-flex flex-wrap gap-2 align-items-center">
-        <span class="me-auto">Export & print</span>
-        <a class="btn btn-sm btn-outline-primary" href="<?= e(site_url('admin/reports/print?' . $query)) ?>">Print report</a>
-        <a class="btn btn-sm btn-outline-secondary" href="<?= e(site_url('admin/reports/csv/sales?' . $query)) ?>">Sales CSV</a>
-        <a class="btn btn-sm btn-outline-secondary" href="<?= e(site_url('admin/reports/csv/drinks?' . $query)) ?>">Drinks CSV</a>
-        <a class="btn btn-sm btn-outline-secondary" href="<?= e(site_url('admin/reports/csv/inventory?' . $query)) ?>">Inventory CSV</a>
-        <a class="btn btn-sm btn-outline-secondary" href="<?= e(site_url('admin/reports/csv/shifts?' . $query)) ?>">Shifts CSV</a>
-        <a class="btn btn-sm btn-outline-secondary" href="<?= e(site_url('admin/reports/csv/refunds?' . $query)) ?>">Refunds CSV</a>
-        <a class="btn btn-sm btn-primary" href="<?= e(site_url('admin/reports/backup')) ?>">Download SQL backup</a>
-    </div>
-    <div class="card-body small">
-        Restore guidance: stop Apache/MySQL, replace the XAMPP <code>mysql/data/trippers_coffee_pos</code> folder with the
-        backed-up copy, then restart. Or import this dump through phpMyAdmin after creating an empty database.
-    </div>
-</div>
-
-<div class="row g-3">
-    <div class="col-lg-6">
-        <div class="card mb-3">
-            <div class="card-header">Payment method breakdown</div>
-            <div class="table-responsive"><table class="table mb-0">
-                <thead><tr><th>Method</th><th class="text-end">Orders</th><th class="text-end">Revenue</th></tr></thead>
-                <tbody>
-                <?php foreach ($payments as $payment): ?>
-                    <tr><td><?= e(strtoupper($payment['method'])) ?></td><td class="text-end"><?= (int) $payment['orders'] ?></td><td class="text-end"><?= e(money($payment['revenue'])) ?></td></tr>
+<?php
+$report = $report ?? [];
+$period = $report['period'] ?? 'today';
+$periods = [
+    'today'  => 'Today',
+    'week'   => 'This Week',
+    'month'  => 'This Month',
+    'year'   => 'This Year',
+    'custom' => 'Custom Date Range',
+];
+$filters = [
+    'salesTrend' => ['label' => 'Net sales', 'color' => '#e0b45c'],
+    'topDrinks'  => ['label' => 'Drinks sold', 'color' => '#e0b45c'],
+];
+?>
+<div class="reports-page">
+    <header class="reports-header">
+        <div class="reports-heading">
+            <h1>Reports</h1>
+            <p>Explore your business performance with easy-to-read insights.</p>
+        </div>
+        <div class="reports-controls">
+            <div class="report-filters" role="group" aria-label="Report date range">
+                <?php foreach ($periods as $key => $label): ?>
+                    <a href="<?= e(site_url('admin/reports?period=' . $key)) ?>"
+                       class="report-filter<?= $key === $period ? ' active' : '' ?>"
+                       data-period="<?= e($key) ?>"
+                       aria-pressed="<?= $key === $period ? 'true' : 'false' ?>"><?= e($label) ?></a>
                 <?php endforeach; ?>
-                <?php if ($payments === []): ?><tr><td colspan="3" class="text-muted">No payments in range.</td></tr><?php endif; ?>
-                </tbody>
-            </table></div>
+            </div>
+            <div class="reports-range" data-custom-range<?= $period === 'custom' ? '' : ' hidden' ?>>
+                <input class="report-date" type="date" aria-label="Start date" data-range-start value="<?= e($report['startText'] ?? date('Y-m-d')) ?>">
+                <span class="report-range-dash">–</span>
+                <input class="report-date" type="date" aria-label="End date" data-range-end value="<?= e($report['endText'] ?? date('Y-m-d')) ?>">
+                <button class="report-apply" type="button" data-apply-range>Apply</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="row g-3 report-grid">
+        <div class="col-12 col-xl-6">
+            <div class="card report-card h-100">
+                <div class="report-head">
+                    <div>
+                        <h2>Sales Trend</h2>
+                        <p>Net revenue <span data-report-range><?= e($report['rangeLabel'] ?? '') ?></span></p>
+                    </div>
+                    <span class="report-key"><span style="background-color: <?= e($filters['salesTrend']['color']) ?>"></span> <?= e($filters['salesTrend']['label']) ?></span>
+                </div>
+                <div class="card-body">
+                    <div class="report-chart-wrap">
+                        <canvas id="salesTrendChart" class="report-canvas" role="img" aria-label="Line chart of net sales revenue over the selected date range"></canvas>
+                        <div class="report-tooltip" id="salesTrendTooltip" hidden></div>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div class="card">
-            <div class="card-header">Top-selling drinks</div>
-            <div class="table-responsive"><table class="table mb-0">
-                <thead><tr><th>Drink</th><th class="text-end">Qty</th><th class="text-end">Revenue</th></tr></thead>
-                <tbody>
-                <?php foreach ($topDrinks as $drink): ?>
-                    <tr><td><?= e($drink['product_name']) ?></td><td class="text-end"><?= (int) $drink['qty'] ?></td><td class="text-end"><?= e(money($drink['revenue'])) ?></td></tr>
-                <?php endforeach; ?>
-                <?php if ($topDrinks === []): ?><tr><td colspan="3" class="text-muted">No drink sales in range.</td></tr><?php endif; ?>
-                </tbody>
-            </table></div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="card mb-3">
-            <div class="card-header">Shift reconciliation</div>
-            <div class="table-responsive"><table class="table mb-0">
-                <thead><tr><th>Cashier</th><th>Sales</th><th>Expected</th><th>Counted</th><th>Variance</th></tr></thead>
-                <tbody>
-                <?php foreach ($shifts as $shift): ?>
-                    <tr>
-                        <td><?= e($shift['cashier_name']) ?></td>
-                        <td><?= e(money($shift['sales_total'])) ?></td>
-                        <td><?= e(money($shift['expected_cash'])) ?></td>
-                        <td><?= e(money($shift['closing_count'])) ?></td>
-                        <td class="<?= (float) $shift['variance'] < 0 ? 'text-danger' : 'text-success' ?>"><?= e(money($shift['variance'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-                <?php if ($shifts === []): ?><tr><td colspan="5" class="text-muted">No closed shifts in range.</td></tr><?php endif; ?>
-                </tbody>
-            </table></div>
+        <div class="col-12 col-xl-6">
+            <div class="card report-card h-100">
+                <div class="report-head">
+                    <div>
+                        <h2>Order Status</h2>
+                        <p>Distribution of orders <span data-report-range><?= e($report['rangeLabel'] ?? '') ?></span></p>
+                    </div>
+                </div>
+                <div class="card-body report-donut-body">
+                    <div class="report-donut-wrap">
+                        <div class="report-donut-holder">
+                            <canvas id="orderStatusChart" class="report-donut-canvas" role="img" aria-label="Donut chart of order statuses"></canvas>
+                            <div class="report-donut-center">
+                                <strong data-field="statusTotal"><?= (int) ($report['statusTotal'] ?? 0) ?></strong>
+                                <span>Orders</span>
+                            </div>
+                            <div class="report-tooltip" id="orderStatusTooltip" hidden></div>
+                        </div>
+                        <ul class="report-legend" data-field="statusLegend">
+                            <?php foreach ($report['statuses'] ?? [] as $status): ?>
+                                <li>
+                                    <span class="report-dot" style="background-color: <?= e($status['color']) ?>"></span>
+                                    <span class="report-legend-label"><?= e($status['label']) ?></span>
+                                    <strong><?= (int) $status['value'] ?></strong>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div class="card">
-            <div class="card-header">Remaining & wasted 1-day stock</div>
-            <div class="table-responsive"><table class="table mb-0">
-                <thead><tr><th>Date</th><th>Ingredient</th><th class="text-end">Opening</th><th class="text-end">Remaining</th><th class="text-end">Waste</th></tr></thead>
-                <tbody>
-                <?php foreach ($stock as $row): ?>
-                    <tr>
-                        <td><?= e($row['stock_date']) ?></td>
-                        <td><?= e($row['name']) ?></td>
-                        <td class="text-end"><?= e($row['opening_qty']) ?></td>
-                        <td class="text-end <?= (float) $row['current_qty'] <= (float) $row['low_stock_threshold'] ? 'text-danger' : '' ?>"><?= e($row['current_qty']) ?></td>
-                        <td class="text-end"><?= e($row['waste']) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-                <?php if ($stock === []): ?><tr><td colspan="5" class="text-muted">No stock records in range.</td></tr><?php endif; ?>
-                </tbody>
-            </table></div>
+        <div class="col-12 col-xl-6">
+            <div class="card report-card h-100">
+                <div class="report-head">
+                    <div>
+                        <h2>Top-Selling Drinks</h2>
+                        <p>Quantity sold <span data-report-range><?= e($report['rangeLabel'] ?? '') ?></span></p>
+                    </div>
+                    <span class="report-key"><span style="background-color: <?= e($filters['topDrinks']['color']) ?>"></span> <?= e($filters['topDrinks']['label']) ?></span>
+                </div>
+                <div class="card-body">
+                    <div class="report-chart-wrap">
+                        <canvas id="topDrinksChart" class="report-canvas" role="img" aria-label="Bar chart of best-selling drinks by quantity"></canvas>
+                        <div class="report-tooltip" id="topDrinksTooltip" hidden></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="card report-card h-100">
+                <div class="report-head">
+                    <div>
+                        <h2>Revenue by Category</h2>
+                        <p>Net revenue share <span data-report-range><?= e($report['rangeLabel'] ?? '') ?></span></p>
+                    </div>
+                </div>
+                <div class="card-body report-donut-body">
+                    <div class="report-donut-wrap">
+                        <div class="report-donut-holder">
+                            <canvas id="categoryChart" class="report-donut-canvas" role="img" aria-label="Donut chart of revenue share by product category"></canvas>
+                            <div class="report-donut-center report-donut-center-small">
+                                <strong data-field="categoryCount"><?= count($report['categories'] ?? []) ?></strong>
+                                <span>Categories</span>
+                            </div>
+                            <div class="report-tooltip" id="categoryTooltip" hidden></div>
+                        </div>
+                        <ul class="report-legend report-legend-wide" data-field="categoryLegend">
+                            <?php foreach ($report['categories'] ?? [] as $category): ?>
+                                <li>
+                                    <span class="report-dot" style="background-color: <?= e($category['color'] ?? '#e0b45c') ?>"></span>
+                                    <span class="report-legend-label"><?= e($category['name']) ?></span>
+                                    <strong><?= e($category['revenueText']) ?></strong>
+                                    <span class="report-percent"><?= e($category['percent']) ?>%</span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
-<div class="card mt-3">
-    <div class="card-header">Refund activity</div>
-    <div class="table-responsive"><table class="table mb-0">
-        <thead><tr><th>Number</th><th>Order</th><th>Type</th><th class="text-end">Amount</th><th>Status</th><th>Reason</th></tr></thead>
-        <tbody>
-        <?php foreach ($refunds as $refund): ?>
-            <tr>
-                <td><?= e($refund['refund_no']) ?></td><td><?= e($refund['order_no']) ?></td>
-                <td><?= e(ucfirst($refund['refund_type'])) ?></td><td class="text-end"><?= e(money($refund['amount'])) ?></td>
-                <td><?= status_badge($refund['status']) ?></td><td><?= e($refund['reason']) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        <?php if ($refunds === []): ?><tr><td colspan="6" class="text-muted">No refunds in range.</td></tr><?php endif; ?>
-        </tbody>
-    </table></div>
-</div>
+<script type="application/json" id="reports-payload"><?= json_encode($reportPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?></script>

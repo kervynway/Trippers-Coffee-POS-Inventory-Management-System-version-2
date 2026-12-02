@@ -1,52 +1,94 @@
-<div class="row g-3">
-    <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header">Register loyalty customer</div>
-            <div class="card-body">
-                <form id="customerForm">
-                    <div class="mb-2"><input class="form-control form-control-sm" name="name" placeholder="Full name" required></div>
-                    <div class="mb-2"><input class="form-control form-control-sm" name="phone" placeholder="Mobile number"></div>
-                    <div class="mb-2"><input class="form-control form-control-sm" name="email" placeholder="Email"></div>
-                    <div class="mb-3"><input class="form-control form-control-sm" name="social_handle" placeholder="@social handle"></div>
-                    <button class="btn btn-primary btn-sm w-100">Save customer</button>
-                </form>
-                <div id="customerFormMessage" class="small mt-2"></div>
+<?php
+$cupIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M17 9h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1-1 1.5-1 2.5M12 3c0 1-1 1.5-1 2.5"/></svg>';
+?>
+<div class="loyalty-page">
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="card loyalty-register">
+                <div class="card-header">Register loyalty customer</div>
+                <div class="card-body">
+                    <form id="customerForm">
+                        <div class="mb-2"><input class="form-control form-control-sm" name="name" placeholder="Full name" required></div>
+                        <div class="mb-2"><input class="form-control form-control-sm" name="phone" placeholder="Mobile number"></div>
+                        <div class="mb-2"><input class="form-control form-control-sm" name="email" placeholder="Email"></div>
+                        <div class="mb-3"><input class="form-control form-control-sm" name="social_handle" placeholder="@social handle"></div>
+                        <button class="btn btn-primary btn-sm w-100">Save customer</button>
+                    </form>
+                    <div id="customerFormMessage" class="small mt-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card loyalty-panel">
+                <div class="loyalty-panel-head">
+                    <div>
+                        <h2>Digital loyalty cards</h2>
+                        <p>Five signatures earn one free regular drink.</p>
+                    </div>
+                    <form class="loyalty-search" method="get">
+                        <input class="form-control form-control-sm" name="q" value="<?= e($search) ?>" placeholder="Search name, mobile, or handle" aria-label="Search customers">
+                        <button class="btn btn-sm btn-outline-primary">Search</button>
+                    </form>
+                </div>
+                <div class="card-body">
+                    <?php if ($customers !== []): ?>
+                        <div class="row g-3 loyalty-grid">
+                            <?php foreach ($customers as $customer): ?>
+                                <div class="col-12 col-sm-6 col-xl-4">
+                                    <article class="loyalty-card<?= $customer['reward_ready'] ? ' is-ready' : '' ?>">
+                                        <div class="loyalty-card-top">
+                                            <span class="loyalty-avatar"><?= e($customer['initials']) ?></span>
+                                            <div class="loyalty-identity">
+                                                <strong><?= e($customer['display_name']) ?></strong>
+                                                <span><?= e($customer['phone'] ?: ($customer['social_handle'] ?: 'No contact details')) ?></span>
+                                            </div>
+                                            <?php if ($customer['reward_ready']): ?>
+                                                <span class="loyalty-ready">FREE DRINK READY</span>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <div class="loyalty-stamps" aria-label="<?= (int) $customer['signature_count'] ?> of 5 signatures">
+                                            <?php for ($stamp = 0; $stamp < 5; $stamp++): ?>
+                                                <span class="loyalty-stamp<?= $stamp < $customer['signature_count'] ? ' filled' : '' ?>"><?= $cupIcon ?></span>
+                                            <?php endfor; ?>
+                                        </div>
+
+                                        <div class="loyalty-progress">
+                                            <div class="progress" role="progressbar" aria-valuenow="<?= (int) $customer['signature_count'] ?>" aria-valuemin="0" aria-valuemax="5">
+                                                <div class="progress-bar" style="width: <?= (int) $customer['progress_percent'] ?>%"></div>
+                                            </div>
+                                            <div class="loyalty-progress-text">
+                                                <span><?= (int) $customer['signature_count'] ?> / 5 signatures</span>
+                                                <span><?= $customer['reward_ready'] ? 'Reward earned' : (int) $customer['stamps_remaining'] . ' to go' ?></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="loyalty-card-foot">
+                                            <span class="loyalty-meta"><?= (int) $customer['reward_count'] ?> claimed</span>
+                                            <button type="button" class="loyalty-history-btn" data-history-id="<?= (int) $customer['id'] ?>">View history</button>
+                                        </div>
+                                    </article>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <div class="loyalty-empty">No customers found.</div>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </div>
+</div>
 
-    <div class="col-lg-8">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between">
-                <span>Digital loyalty cards</span>
-                <form class="d-flex gap-1" method="get">
-                    <input class="form-control form-control-sm" name="q" value="<?= e($search) ?>" placeholder="Search">
-                    <button class="btn btn-sm btn-outline-primary">Search</button>
-                </form>
-            </div>
-            <div class="table-responsive">
-                <table class="table mb-0 align-middle">
-                    <thead><tr><th>Name</th><th>Contact</th><th>Signatures</th><th>Reward</th><th>Rewards claimed</th></tr></thead>
-                    <tbody>
-                    <?php foreach ($customers as $customer): ?>
-                        <tr>
-                            <td><strong><?= e($customer['name']) ?></strong></td>
-                            <td><?= e($customer['phone'] ?: ($customer['social_handle'] ?: '—')) ?></td>
-                            <td style="min-width:150px">
-                                <div class="progress" style="height:6px">
-                                    <div class="progress-bar bg-warning" style="width:<?= min(100, (int) $customer['signature_count'] * 20) ?>%"></div>
-                                </div>
-                                <small><?= (int) $customer['signature_count'] ?> / 5</small>
-                            </td>
-                            <td><?= (int) $customer['reward_available'] === 1 ? status_badge('ready') : '<span class="text-muted-small">Not yet</span>' ?></td>
-                            <td><?= (int) $customer['reward_count'] ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    <?php if ($customers === []): ?><tr><td colspan="5" class="text-muted">No customers found.</td></tr><?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+<div class="offcanvas offcanvas-end loyalty-offcanvas" tabindex="-1" id="loyaltyHistory" aria-labelledby="loyaltyHistoryTitle">
+    <div class="offcanvas-header">
+        <h5 class="offcanvas-title" id="loyaltyHistoryTitle">Loyalty history</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+        <div id="loyaltyHistorySummary"></div>
+        <div id="loyaltyHistoryList" class="loyalty-timeline"></div>
     </div>
 </div>
 
@@ -54,22 +96,118 @@
 document.getElementById('customerForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const body = Object.fromEntries(new FormData(form));
-    const response = await fetch('<?= e(site_url('customers/store')) ?>', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(body)
-    });
-    const result = await response.json();
+    const body = new URLSearchParams(new FormData(form));
     const box = document.getElementById('customerFormMessage');
-    if (result.ok) {
-        box.className = 'text-success';
+    const saveButton = form.querySelector('button');
+    box.className = 'small mt-2 text-muted';
+    box.textContent = 'Saving customer...';
+    saveButton.disabled = true;
+
+    try {
+        const response = await fetch('<?= e(site_url('customers/store')) ?>', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json' },
+            body
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+            const firstError = result.errors ? Object.values(result.errors)[0] : null;
+            throw new Error(firstError || result.message || 'Could not save customer.');
+        }
+
+        box.className = 'small mt-2 text-success';
         box.textContent = result.customer.name + ' registered.';
         form.reset();
         setTimeout(() => window.location.reload(), 600);
-    } else {
-        box.className = 'text-danger';
-        box.textContent = result.message || 'Could not save customer.';
+    } catch (error) {
+        box.className = 'small mt-2 text-danger';
+        box.textContent = error instanceof Error ? error.message : 'Could not save customer.';
+    } finally {
+        saveButton.disabled = false;
     }
 });
+
+(() => {
+    const canvas = document.getElementById('loyaltyHistory');
+    if (!canvas || typeof bootstrap === 'undefined') return;
+    const panel = bootstrap.Offcanvas.getOrCreateInstance(canvas);
+    const summary = document.getElementById('loyaltyHistorySummary');
+    const list = document.getElementById('loyaltyHistoryList');
+    const base = () => window.TRIPPERS_BASE || '';
+
+    const element = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+    };
+
+    document.querySelectorAll('[data-history-id]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            summary.replaceChildren(element('div', 'loyalty-history-loading', 'Loading history...'));
+            list.replaceChildren();
+            panel.show();
+
+            try {
+                const response = await fetch(base() + 'customers/history/' + encodeURIComponent(button.dataset.historyId), {
+                    headers: { 'Accept': 'application/json' }
+                });
+                const result = await response.json();
+                if (!response.ok || !result.ok) throw new Error(result.message || 'Could not load history.');
+                render(result);
+            } catch (error) {
+                summary.replaceChildren();
+                list.replaceChildren(element('div', 'loyalty-empty', error instanceof Error ? error.message : 'Could not load history.'));
+            }
+        });
+    });
+
+    function render(result) {
+        const customer = result.customer;
+        const head = element('div', 'loyalty-history-customer');
+        head.append(
+            element('span', 'loyalty-avatar', customer.initials),
+            (() => {
+                const info = element('div', 'loyalty-history-info');
+                info.append(
+                    element('strong', '', customer.display_name),
+                    element('span', '', customer.phone || customer.social_handle || 'No contact details')
+                );
+                return info;
+            })()
+        );
+
+        const chips = element('div', 'loyalty-history-chips');
+        chips.append(
+            element('span', 'loyalty-chip', customer.signature_count + ' / 5 signatures'),
+            element('span', 'loyalty-chip' + (customer.reward_ready ? ' ready' : ''), customer.reward_ready ? 'Free drink ready' : 'No reward yet'),
+            element('span', 'loyalty-chip', customer.reward_count + ' claimed')
+        );
+        summary.replaceChildren(head, chips);
+
+        if (!result.events.length) {
+            list.replaceChildren(element('div', 'loyalty-empty', 'No loyalty events recorded yet.'));
+            return;
+        }
+
+        list.replaceChildren(...result.events.map((eventRow) => {
+            const item = element('div', 'loyalty-event');
+            item.append(element('span', 'loyalty-event-dot' + (eventRow.reward_unlocked ? ' reward' : '')));
+
+            const body = element('div', 'loyalty-event-body');
+            body.append(element('span', 'loyalty-event-date', eventRow.date_text));
+            body.append(element('strong', 'loyalty-event-note', eventRow.note || 'Signature recorded'));
+
+            if (eventRow.order_no) {
+                const link = element('a', 'loyalty-event-order', 'Order ' + eventRow.order_no);
+                link.href = base() + 'pos/receipt/' + encodeURIComponent(eventRow.order_id);
+                body.append(link);
+            }
+
+            item.append(body);
+            item.append(element('span', 'loyalty-event-badge' + (eventRow.reward_unlocked ? ' reward' : ''), eventRow.reward_unlocked ? 'Reward unlocked' : '+1 signature'));
+            return item;
+        }));
+    }
+})();
 </script>

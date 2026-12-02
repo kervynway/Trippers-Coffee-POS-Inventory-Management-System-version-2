@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LoyaltyProgram;
 use RuntimeException;
 
 class PosController extends BaseController
@@ -548,7 +549,7 @@ class PosController extends BaseController
         }
 
         $loyaltyDiscount = 0.0;
-        if ($customer !== null && ((int) $customer['reward_available'] === 1 || (int) $customer['signature_count'] + 1 >= 5)) {
+        if (LoyaltyProgram::hasAvailableReward($customer)) {
             $loyaltyDiscount = $maxLine;
         }
 
@@ -658,36 +659,20 @@ class PosController extends BaseController
             return;
         }
 
-        $rewardAlreadyAvailable = (int) $customer['reward_available'] === 1;
-        $fifthStamp             = ! $rewardAlreadyAvailable && (int) $customer['signature_count'] + 1 >= 5;
-        $rewardEvent            = $fifthStamp;
-
-        if ($rewardAlreadyAvailable) {
-            $newStamps = 1;
-            $rewards   = (int) $customer['reward_count'] + 1;
-            $note      = 'Five-signature reward applied to order ' . $order['order_no'];
-        } elseif ($fifthStamp) {
-            $newStamps = 0;
-            $rewards   = (int) $customer['reward_count'] + 1;
-            $note      = 'Fifth signature unlocked a free regular drink';
-        } else {
-            $newStamps = (int) $customer['signature_count'] + 1;
-            $rewards   = (int) $customer['reward_count'];
-            $note      = 'Digital signature #' . $newStamps . ' recorded';
-        }
+        $progress = LoyaltyProgram::completeOrder($customer, (string) $order['order_no']);
 
         $this->db->table('customers')->where('id', $customer['id'])->update([
-            'signature_count'  => $newStamps,
-            'reward_available' => $fifthStamp ? 1 : 0,
-            'reward_count'     => $rewards,
+            'signature_count'  => $progress['signature_count'],
+            'reward_available' => $progress['reward_available'],
+            'reward_count'     => $progress['reward_count'],
         ]);
 
         $this->db->table('loyalty_events')->insert([
             'customer_id'    => $customer['id'],
             'order_id'       => $order['id'],
             'stamps_awarded' => 1,
-            'reward_unlocked'=> $rewardEvent ? 1 : 0,
-            'note'           => $note,
+            'reward_unlocked'=> $progress['reward_unlocked'] ? 1 : 0,
+            'note'           => $progress['note'],
             'created_at'     => date('Y-m-d H:i:s'),
         ]);
     }

@@ -1,0 +1,526 @@
+/* Reports charts and live refresh. Uses the native canvas API only. */
+(() => {
+    'use strict';
+
+    const payloadNode = document.getElementById('reports-payload');
+    if (!payloadNode) {
+        return;
+    }
+
+    let state;
+    try {
+        state = JSON.parse(payloadNode.textContent);
+    } catch (error) {
+        return;
+    }
+
+    if (!state || !state.salesChart) {
+        return;
+    }
+
+    const GOLD = '#e0b45c';
+    let requestToken = 0;
+
+    const money = (value) => '₱' + Number(value || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+
+    const compactMoney = (value) => {
+        if (value >= 1000000) return '₱' + (value / 1000000).toFixed(1) + 'm';
+        if (value >= 1000) return '₱' + (value / 1000).toFixed(value >= 10000 ? 0 : 1) + 'k';
+        return '₱' + Math.round(value);
+    };
+
+    const niceStep = (raw) => {
+        if (!isFinite(raw) || raw <= 0) return 1;
+        const exponent = Math.floor(Math.log10(raw));
+        const base = Math.pow(10, exponent);
+        const fraction = raw / base;
+        const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+        return nice * base;
+    };
+
+    const node = (tag, className, text) => {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined && text !== null) element.textContent = String(text);
+        return element;
+    };
+
+    const setText = (selector, text) => {
+        const element = document.querySelector(selector);
+        if (element) element.textContent = String(text);
+    };
+
+    const prepareCanvas = (canvas) => {
+        const bounds = canvas.getBoundingClientRect();
+        const ratio = window.devicePixelRatio || 1;
+        const width = Math.max(1, bounds.width);
+        const height = Math.max(1, bounds.height);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        return { ctx, width, height };
+    };
+
+    const drawEmpty = (ctx, width, height, message) => {
+        ctx.font = '12px "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = 'rgba(182, 161, 138, .95)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(message, width / 2, height / 2);
+    };
+
+    const showTooltip = (id, canvas, x, y, label, value) => {
+        const tooltip = document.getElementById(id);
+        if (!tooltip) return;
+        tooltip.replaceChildren(
+            node('span', 'report-tooltip-label', label),
+            node('strong', 'report-tooltip-value', value)
+        );
+        tooltip.hidden = false;
+        const width = canvas.getBoundingClientRect().width;
+        tooltip.style.left = Math.min(Math.max(x, 70), Math.max(70, width - 70)) + 'px';
+        tooltip.style.top = Math.max(4, y - 58) + 'px';
+    };
+
+    const hideTooltip = (id) => {
+        const tooltip = document.getElementById(id);
+        if (tooltip) tooltip.hidden = true;
+    };
+
+    function renderStatusLegend() {
+        const list = document.querySelector('[data-field="statusLegend"]');
+        if (!list) return;
+
+        list.replaceChildren(...state.statuses.map((status) => {
+            const item = node('li');
+            const dot = node('span', 'report-dot');
+            dot.style.backgroundColor = status.color;
+            item.append(dot, node('span', 'report-legend-label', status.label), node('strong', '', status.value));
+            return item;
+        }));
+        setText('[data-field="statusTotal"]', state.statusTotal);
+    }
+
+    function renderCategoryLegend() {
+        const list = document.querySelector('[data-field="categoryLegend"]');
+        if (!list) return;
+
+        if (!state.categories.length) {
+            list.replaceChildren(node('li', 'report-empty-inline', 'No revenue recorded in this range.'));
+        } else {
+            list.replaceChildren(...state.categories.map((category) => {
+                const item = node('li');
+                const dot = node('span', 'report-dot');
+                dot.style.backgroundColor = category.color;
+                item.append(
+                    dot,
+                    node('span', 'report-legend-label', category.name),
+                    node('strong', '', category.revenueText),
+                    node('span', 'report-percent', category.percent + '%')
+                );
+                return item;
+            }));
+        }
+        setText('[data-field="categoryCount"]', state.categories.length);
+    }
+
+    const salesPoints = [];
+    let salesHover = -1;
+
+    function drawSalesTrend() {
+        const canvas = document.getElementById('salesTrendChart');
+        if (!canvas) return;
+
+        const { ctx, width, height } = prepareCanvas(canvas);
+        const values = state.salesChart.values.map(Number);
+        const labels = state.salesChart.labels;
+        const fullLabels = state.salesChart.fullLabels;
+
+        if (!values.length || values.every((value) => value === 0)) {
+            salesPoints.length = 0;
+            drawEmpty(ctx, width, height, 'No sales recorded in this range.');
+            return;
+        }
+
+        const pad = { left: 62, right: 14, top: 18, bottom: 34 };
+        const plotWidth = Math.max(1, width - pad.left - pad.right);
+        const plotHeight = Math.max(1, height - pad.top - pad.bottom);
+        const baseline = pad.top + plotHeight;
+        const maxValue = Math.max(...values);
+        const step = niceStep(maxValue / 4);
+        const axisMax = Math.max(step, Math.ceil(maxValue / step) * step);
+        const lines = Math.round(axisMax / step);
+
+        ctx.font = '11px "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i <= lines; i++) {
+            const y = baseline - (i / lines) * plotHeight;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y + 0.5);
+            ctx.lineTo(width - pad.right, y + 0.5);
+            ctx.strokeStyle = 'rgba(247, 236, 218, 0.09)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(182, 161, 138, .95)';
+            ctx.fillText(compactMoney(i * step), pad.left - 10, y);
+        }
+
+        salesPoints.length = 0;
+        values.forEach((value, index) => {
+            const x = values.length === 1
+                ? pad.left + plotWidth / 2
+                : pad.left + (index / (values.length - 1)) * plotWidth;
+            const y = baseline - (value / axisMax) * plotHeight;
+            salesPoints.push({ x, y, value, label: labels[index], full: fullLabels[index] });
+        });
+
+        const fill = ctx.createLinearGradient(0, pad.top, 0, baseline);
+        fill.addColorStop(0, 'rgba(224, 180, 92, 0.28)');
+        fill.addColorStop(1, 'rgba(224, 180, 92, 0)');
+        ctx.beginPath();
+        ctx.moveTo(salesPoints[0].x, baseline);
+        salesPoints.forEach((point) => ctx.lineTo(point.x, point.y));
+        ctx.lineTo(salesPoints[salesPoints.length - 1].x, baseline);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+
+        ctx.beginPath();
+        salesPoints.forEach((point, index) => {
+            if (index === 0) ctx.moveTo(point.x, point.y);
+            else ctx.lineTo(point.x, point.y);
+        });
+        ctx.strokeStyle = GOLD;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        salesPoints.forEach((point, index) => {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, index === salesHover ? 5.5 : 3, 0, Math.PI * 2);
+            ctx.fillStyle = index === salesHover ? GOLD : '#291b12';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = GOLD;
+            ctx.stroke();
+        });
+
+        if (salesHover >= 0 && salesHover < salesPoints.length) {
+            const point = salesPoints[salesHover];
+            ctx.beginPath();
+            ctx.setLineDash([4, 4]);
+            ctx.moveTo(point.x, pad.top);
+            ctx.lineTo(point.x, baseline);
+            ctx.strokeStyle = 'rgba(224, 180, 92, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        ctx.font = '10px "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = 'rgba(182, 161, 138, .95)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        const maxLabels = Math.max(2, Math.floor(plotWidth / 62));
+        const skip = Math.max(1, Math.ceil(salesPoints.length / maxLabels));
+        salesPoints.forEach((point, index) => {
+            if (index % skip === 0 || index === salesPoints.length - 1) {
+                ctx.fillText(point.label, point.x, baseline + 11);
+            }
+        });
+    }
+
+    const donutHits = {};
+
+    function drawDonut(canvasId, items, total, key, emptyMessage) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+
+        const { ctx, width, height } = prepareCanvas(canvas);
+        const geometry = { cx: width / 2, cy: height / 2, radius: Math.min(width, height) / 2 - 14, lineWidth: 24 };
+        const hits = [];
+        donutHits[key] = { hits, geometry };
+
+        if (!total || !items.length) {
+            ctx.beginPath();
+            ctx.arc(geometry.cx, geometry.cy, geometry.radius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(247, 236, 218, 0.1)';
+            ctx.lineWidth = geometry.lineWidth;
+            ctx.stroke();
+            drawEmpty(ctx, width, height, emptyMessage);
+            return;
+        }
+
+        let start = -Math.PI / 2;
+        items.forEach((item) => {
+            if (!item.value) return;
+            const sweep = (item.value / total) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(geometry.cx, geometry.cy, geometry.radius, start + 0.02, start + sweep - 0.02);
+            ctx.strokeStyle = item.color;
+            ctx.lineWidth = geometry.lineWidth;
+            ctx.stroke();
+            hits.push({ start, end: start + sweep, item });
+            start += sweep;
+        });
+    }
+
+    function handleDonutHover(key, canvasId, tooltipId, event, formatter) {
+        const canvas = document.getElementById(canvasId);
+        const data = donutHits[key];
+        if (!canvas || !data || !data.hits.length) return;
+
+        const bounds = canvas.getBoundingClientRect();
+        const dx = event.clientX - bounds.left - data.geometry.cx;
+        const dy = event.clientY - bounds.top - data.geometry.cy;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const inner = data.geometry.radius - data.geometry.lineWidth / 2 - 4;
+        const outer = data.geometry.radius + data.geometry.lineWidth / 2 + 4;
+
+        if (distance < inner || distance > outer) {
+            hideTooltip(tooltipId);
+            return;
+        }
+
+        let angle = Math.atan2(dy, dx);
+        if (angle < -Math.PI / 2) angle += Math.PI * 2;
+        const hit = data.hits.find((segment) => angle >= segment.start && angle < segment.end);
+        if (!hit) {
+            hideTooltip(tooltipId);
+            return;
+        }
+
+        showTooltip(tooltipId, canvas, event.clientX - bounds.left, event.clientY - bounds.top, hit.item.tooltipLabel, formatter(hit.item));
+    }
+
+    const drinkBars = [];
+
+    function drawTopDrinks() {
+        const canvas = document.getElementById('topDrinksChart');
+        if (!canvas) return;
+
+        const items = state.topDrinks;
+        canvas.style.height = Math.max(240, items.length * 36 + 34) + 'px';
+
+        const { ctx, width, height } = prepareCanvas(canvas);
+        drinkBars.length = 0;
+
+        if (!items.length) {
+            drawEmpty(ctx, width, height, 'No drink sales recorded in this range.');
+            return;
+        }
+
+        const labelWidth = Math.min(150, Math.max(90, width * 0.3));
+        const padRight = 44;
+        const plotWidth = Math.max(1, width - labelWidth - padRight);
+        const rowHeight = (height - 20) / items.length;
+        const max = Math.max(...items.map((item) => Number(item.qty)), 1);
+
+        ctx.font = '11px "Segoe UI", Roboto, sans-serif';
+        ctx.textBaseline = 'middle';
+
+        items.forEach((item, index) => {
+            const y = 10 + index * rowHeight + rowHeight / 2;
+            const barWidth = Math.max(2, (Number(item.qty) / max) * plotWidth);
+
+            ctx.fillStyle = 'rgba(182, 161, 138, .95)';
+            ctx.textAlign = 'left';
+            let label = item.name;
+            while (label.length > 2 && ctx.measureText(label).width > labelWidth - 10) {
+                label = label.slice(0, -2) + '…';
+            }
+            ctx.fillText(label, 0, y);
+
+            ctx.fillStyle = 'rgba(247, 236, 218, 0.07)';
+            ctx.fillRect(labelWidth, y - 9, plotWidth, 18);
+
+            ctx.fillStyle = GOLD;
+            ctx.fillRect(labelWidth, y - 9, barWidth, 18);
+
+            ctx.fillStyle = '#f7ecda';
+            ctx.textAlign = 'left';
+            ctx.fillText(String(item.qty), labelWidth + barWidth + 8, y);
+
+            drinkBars.push({ x: labelWidth, y: y - 12, width: plotWidth, height: 24, item });
+        });
+    }
+
+    function renderAll() {
+        renderStatusLegend();
+        renderCategoryLegend();
+        document.querySelectorAll('[data-report-range]').forEach((element) => {
+            element.textContent = state.rangeLabel;
+        });
+
+        const statusItems = state.statuses.map((status) => ({
+            value: status.value,
+            color: status.color,
+            tooltipLabel: status.label,
+        }));
+        const categoryItems = state.categories.map((category) => ({
+            value: category.value,
+            color: category.color,
+            tooltipLabel: category.name,
+            category,
+        }));
+
+        drawSalesTrend();
+        drawDonut('orderStatusChart', statusItems, state.statusTotal, 'status', 'No orders recorded in this range.');
+        drawTopDrinks();
+        drawDonut('categoryChart', categoryItems, state.categories.reduce((sum, item) => sum + item.value, 0), 'category', 'No revenue recorded in this range.');
+
+        hideTooltip('salesTrendTooltip');
+        hideTooltip('topDrinksTooltip');
+        hideTooltip('orderStatusTooltip');
+        hideTooltip('categoryTooltip');
+    }
+
+    function stateParams() {
+        const params = { period: state.period };
+        if (state.period === 'custom') {
+            params.start = state.startText;
+            params.end = state.endText;
+        }
+        return params;
+    }
+
+    function setActivePeriod(period) {
+        document.querySelectorAll('[data-period]').forEach((button) => {
+            const active = button.dataset.period === period;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    }
+
+    async function refresh(params) {
+        const token = ++requestToken;
+        const query = new URLSearchParams(params).toString();
+        try {
+            const response = await fetch((window.TRIPPERS_BASE || '') + 'admin/reports/data?' + query, {
+                headers: { Accept: 'application/json' },
+            });
+            if (!response.ok || token !== requestToken) return;
+            const next = await response.json();
+            if (token !== requestToken || !next || !next.salesChart) return;
+            state = next;
+            setActivePeriod(state.period);
+            salesHover = -1;
+            renderAll();
+
+            try {
+                const queryParams = new URLSearchParams(stateParams()).toString();
+                window.history.replaceState(null, '', '?' + queryParams);
+            } catch (error) {}
+        } catch (error) {
+            // Keep the last known good data when a refresh fails.
+        }
+    }
+
+    const salesCanvas = document.getElementById('salesTrendChart');
+    if (salesCanvas) {
+        salesCanvas.addEventListener('mousemove', (event) => {
+            if (!salesPoints.length) return;
+            const bounds = salesCanvas.getBoundingClientRect();
+            const x = event.clientX - bounds.left;
+            let nearest = -1;
+            let distance = Infinity;
+            salesPoints.forEach((point, index) => {
+                const delta = Math.abs(point.x - x);
+                if (delta < distance) {
+                    distance = delta;
+                    nearest = index;
+                }
+            });
+            if (distance > 26) nearest = -1;
+            if (nearest !== salesHover) {
+                salesHover = nearest;
+                drawSalesTrend();
+            }
+            if (nearest >= 0) {
+                const point = salesPoints[nearest];
+                showTooltip('salesTrendTooltip', salesCanvas, point.x, point.y, point.full || point.label, money(point.value));
+            } else {
+                hideTooltip('salesTrendTooltip');
+            }
+        });
+        salesCanvas.addEventListener('mouseleave', () => {
+            salesHover = -1;
+            hideTooltip('salesTrendTooltip');
+            drawSalesTrend();
+        });
+    }
+
+    const drinksCanvas = document.getElementById('topDrinksChart');
+    if (drinksCanvas) {
+        drinksCanvas.addEventListener('mousemove', (event) => {
+            const bounds = drinksCanvas.getBoundingClientRect();
+            const x = event.clientX - bounds.left;
+            const y = event.clientY - bounds.top;
+            const hit = drinkBars.find((bar) => x >= bar.x && x <= bar.x + bar.width && y >= bar.y && y <= bar.y + bar.height);
+            if (hit) {
+                showTooltip('topDrinksTooltip', drinksCanvas, x, y, hit.item.name, hit.item.qty + ' sold');
+            } else {
+                hideTooltip('topDrinksTooltip');
+            }
+        });
+        drinksCanvas.addEventListener('mouseleave', () => hideTooltip('topDrinksTooltip'));
+    }
+
+    const statusCanvas = document.getElementById('orderStatusChart');
+    if (statusCanvas) {
+        statusCanvas.addEventListener('mousemove', (event) => handleDonutHover('status', 'orderStatusChart', 'orderStatusTooltip', event, (item) => item.value + ' orders'));
+        statusCanvas.addEventListener('mouseleave', () => hideTooltip('orderStatusTooltip'));
+    }
+
+    const categoryCanvas = document.getElementById('categoryChart');
+    if (categoryCanvas) {
+        categoryCanvas.addEventListener('mousemove', (event) => handleDonutHover('category', 'categoryChart', 'categoryTooltip', event, (item) => item.category.revenueText + ' · ' + item.category.percent + '%'));
+        categoryCanvas.addEventListener('mouseleave', () => hideTooltip('categoryTooltip'));
+    }
+
+    document.querySelectorAll('[data-period]').forEach((button) => {
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            const period = button.dataset.period;
+            if (!period) return;
+            setActivePeriod(period);
+            const range = document.querySelector('[data-custom-range]');
+            if (period === 'custom') {
+                if (range) range.hidden = false;
+                return;
+            }
+            if (range) range.hidden = true;
+            refresh({ period });
+        });
+    });
+
+    const applyButton = document.querySelector('[data-apply-range]');
+    if (applyButton) {
+        applyButton.addEventListener('click', () => {
+            const start = document.querySelector('[data-range-start]')?.value;
+            const end = document.querySelector('[data-range-end]')?.value;
+            if (!start || !end) return;
+            refresh({ period: 'custom', start, end });
+        });
+    }
+
+    let resizeFrame = null;
+    window.addEventListener('resize', () => {
+        if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+        resizeFrame = window.requestAnimationFrame(renderAll);
+    });
+
+    renderAll();
+    window.setInterval(() => {
+        if (!document.hidden) refresh(stateParams());
+    }, 30000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refresh(stateParams());
+    });
+})();

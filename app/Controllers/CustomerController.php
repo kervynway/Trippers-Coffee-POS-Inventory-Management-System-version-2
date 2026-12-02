@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LoyaltyProgram;
 use Config\Services;
 
 class CustomerController extends BaseController
@@ -19,10 +20,76 @@ class CustomerController extends BaseController
             ->groupEnd();
         }
 
+        $customers = array_map(static function (array $row): array {
+            $name = trim((string) $row['name']);
+            $row['display_name'] = $name !== '' ? $name : 'Unnamed customer';
+            $row['initials'] = self::initials($name);
+            $row['signature_count'] = min(LoyaltyProgram::SIGNATURES_PER_REWARD, max(0, (int) $row['signature_count']));
+            $row['stamps_remaining'] = LoyaltyProgram::SIGNATURES_PER_REWARD - $row['signature_count'];
+            $row['progress_percent'] = (int) round(($row['signature_count'] / LoyaltyProgram::SIGNATURES_PER_REWARD) * 100);
+            $row['reward_ready'] = (int) $row['reward_available'] === 1;
+            $row['reward_count'] = (int) $row['reward_count'];
+
+            return $row;
+        }, $builder->orderBy('id', 'DESC')->limit(100)->get()->getResultArray());
+
         return $this->render('customers/index', [
-            'customers' => $builder->orderBy('id', 'DESC')->limit(100)->get()->getResultArray(),
+            'customers' => $customers,
             'search'    => $search,
         ], 'Loyalty Customers | Trippers Coffee');
+    }
+
+    private static function initials(string $name): string
+    {
+        $parts = preg_split('/\s+/', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($parts === []) {
+            return '?';
+        }
+
+        $letters = array_map(static fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)), array_slice($parts, 0, 2));
+
+        return implode('', $letters);
+    }
+
+    public function history($id)
+    {
+        $customer = $this->db->table('customers')
+            ->select('id, name, phone, social_handle, signature_count, reward_available, reward_count, created_at')
+            ->where('id', (int) $id)
+            ->get()->getRowArray();
+
+        if ($customer === null) {
+            return $this->json(['ok' => false, 'message' => 'Customer not found.'], 404);
+        }
+
+        $name = trim((string) $customer['name']);
+        $customer['display_name'] = $name !== '' ? $name : 'Unnamed customer';
+        $customer['initials'] = self::initials($name);
+        $customer['signature_count'] = min(LoyaltyProgram::SIGNATURES_PER_REWARD, max(0, (int) $customer['signature_count']));
+        $customer['reward_ready'] = (int) $customer['reward_available'] === 1;
+        $customer['reward_count'] = (int) $customer['reward_count'];
+
+        $events = $this->db->table('loyalty_events')
+            ->select('loyalty_events.id, loyalty_events.order_id, orders.order_no, loyalty_events.stamps_awarded, loyalty_events.reward_unlocked, loyalty_events.note, loyalty_events.created_at')
+            ->join('orders', 'orders.id = loyalty_events.order_id', 'left')
+            ->where('loyalty_events.customer_id', (int) $id)
+            ->orderBy('loyalty_events.id', 'DESC')
+            ->limit(50)
+            ->get()->getResultArray();
+
+        foreach ($events as &$event) {
+            $event['stamps_awarded'] = (int) $event['stamps_awarded'];
+            $event['reward_unlocked'] = (int) $event['reward_unlocked'] === 1;
+            $event['note'] = (string) ($event['note'] ?? '');
+            $event['date_text'] = date('M j, Y · g:i A', strtotime((string) $event['created_at']));
+        }
+        unset($event);
+
+        return $this->json([
+            'ok'       => true,
+            'customer' => $customer,
+            'events'   => $events,
+        ]);
     }
 
     public function lookup()

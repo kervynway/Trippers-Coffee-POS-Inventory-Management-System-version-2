@@ -58,6 +58,11 @@ class CatalogController extends BaseController
             $table = $this->tables[$type];
 
             if ($type === 'product') {
+                $data['slug'] = $this->uniqueProductSlug(
+                    $data['slug'],
+                    (int) $data['category_id'],
+                    $id
+                );
                 $oldProduct = $id > 0
                     ? $this->db->table('products')->where('id', $id)->get()->getRowArray()
                     : null;
@@ -191,6 +196,53 @@ class CatalogController extends BaseController
     private function slug(string $value): string
     {
         return strtolower(trim(preg_replace('/[^A-Za-z0-9]+/', '-', $value) ?? '', '-'));
+    }
+
+    private function uniqueProductSlug(string $slug, int $categoryId, int $excludeId): string
+    {
+        $slug = rtrim(substr($slug, 0, 120), '-');
+        if ($slug === '') {
+            $slug = 'product';
+        }
+
+        if (! $this->productSlugExists($slug, $excludeId)) {
+            return $slug;
+        }
+
+        $category = $this->db->table('categories')
+            ->select('slug')
+            ->where('id', $categoryId)
+            ->get()
+            ->getRowArray();
+        $categorySlug = $this->slug((string) ($category['slug'] ?? ''));
+        $categorySuffix = '-' . ($categorySlug !== '' ? $categorySlug : 'category-' . $categoryId);
+        $baseSlug = rtrim(substr($slug, 0, 120 - \strlen($categorySuffix)), '-');
+        if ($baseSlug === '') {
+            $baseSlug = 'product';
+        }
+
+        $candidate = $baseSlug . $categorySuffix;
+        if (! $this->productSlugExists($candidate, $excludeId)) {
+            return $candidate;
+        }
+
+        for ($suffix = 2; ; $suffix++) {
+            $numberSuffix = '-' . $suffix;
+            $candidate = substr($baseSlug . $categorySuffix, 0, 120 - \strlen($numberSuffix)) . $numberSuffix;
+            if (! $this->productSlugExists($candidate, $excludeId)) {
+                return $candidate;
+            }
+        }
+    }
+
+    private function productSlugExists(string $slug, int $excludeId): bool
+    {
+        $query = $this->db->table('products')->where('slug', $slug);
+        if ($excludeId > 0) {
+            $query->where('id !=', $excludeId);
+        }
+
+        return $query->countAllResults() > 0;
     }
 
     private function storeProductImage(UploadedFile $image): string

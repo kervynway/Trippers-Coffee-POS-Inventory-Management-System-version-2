@@ -15,6 +15,7 @@ $routes->get('product-image/(:segment)', 'ProductImageController::show/$1');
 // Every screen below requires an authenticated session.
 $routes->group('', ['filter' => 'auth'], static function (RouteCollection $routes): void {
     $routes->get('dashboard', 'DashboardController::index');
+    $routes->get('dashboard/data', 'DashboardController::data');
 
     // Cashier shift management.
     $routes->get('shifts', 'ShiftController::index');
@@ -36,6 +37,7 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->get('customers', 'CustomerController::index');
     $routes->get('customers/lookup', 'CustomerController::lookup');
     $routes->get('customers/show/(:num)', 'CustomerController::show/$1');
+    $routes->get('customers/history/(:num)', 'CustomerController::history/$1');
     $routes->post('customers/store', 'CustomerController::store');
 
     // Void and refund requests can be filed by cashiers.
@@ -55,6 +57,7 @@ $routes->group('admin', ['filter' => ['auth', 'role:admin']], static function (R
     $routes->post('catalog/delete/(:alpha)/(:num)', 'CatalogController::delete/$1/$2');
 
     $routes->get('reports', 'ReportController::index');
+    $routes->get('reports/data', 'ReportController::data');
     $routes->get('reports/print', 'ReportController::printView');
     $routes->get('reports/csv/(:alpha)', 'ReportController::csv/$1');
     $routes->get('reports/backup', 'ReportController::backup');

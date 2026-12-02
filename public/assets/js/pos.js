@@ -127,7 +127,7 @@ const TRIPPERS = (() => {
         }
 
         let loyalty = 0;
-        if (state.customer && (state.customer.reward_available == 1 || Number(state.customer.signature_count) + 1 >= 5)) {
+        if (state.customer && Number(state.customer.reward_available) === 1) {
             loyalty = Math.max(0, ...state.cart.map((item) => item.unit_price));
         }
         loyalty = Math.min(Math.max(0, subtotal - discount), loyalty);

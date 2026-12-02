@@ -17,8 +17,12 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= e(site_url('assets/css/app.css') . '?v=' . filemtime(FCPATH . 'assets/css/app.css')) ?>" rel="stylesheet">
 </head>
-<?php $isPosPage = service('uri')->getSegment(1) === 'pos' && empty(service('uri')->getSegment(2)); ?>
-<body class="<?= $isPosPage ? 'pos-route' : '' ?>">
+<?php
+$isPosPage = service('uri')->getSegment(1) === 'pos' && empty(service('uri')->getSegment(2));
+$isDashboardPage = service('uri')->getSegment(1) === 'dashboard';
+$isReportsPage = service('uri')->getSegment(1) === 'admin' && service('uri')->getSegment(2) === 'reports';
+?>
+<body class="<?= $isPosPage ? 'pos-route' : '' ?><?= $isDashboardPage ? ' dashboard-route' : '' ?><?= $isReportsPage ? ' reports-route' : '' ?>">
 <?php
 $currentSegments = service('uri')->getSegments();
 $isAdmin = isset($currentUser) && ($currentUser['role'] ?? '') === 'admin';
@@ -140,5 +144,11 @@ $nav = static function (string $url, string $label) use ($activeNav): void {
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= e(site_url('assets/js/app.js') . '?v=' . filemtime(FCPATH . 'assets/js/app.js')) ?>"></script>
 <script src="<?= e(site_url('assets/js/pos.js') . '?v=' . filemtime(FCPATH . 'assets/js/pos.js')) ?>"></script>
+<?php if ($isDashboardPage): ?>
+<script src="<?= e(site_url('assets/js/dashboard.js') . '?v=' . filemtime(FCPATH . 'assets/js/dashboard.js')) ?>"></script>
+<?php endif; ?>
+<?php if ($isReportsPage): ?>
+<script src="<?= e(site_url('assets/js/reports.js') . '?v=' . filemtime(FCPATH . 'assets/js/reports.js')) ?>"></script>
+<?php endif; ?>
 </body>
 </html>
