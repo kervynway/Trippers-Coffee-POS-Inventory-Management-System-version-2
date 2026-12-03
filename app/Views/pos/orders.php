@@ -19,7 +19,12 @@
                     <td><strong><?= e($order['order_no']) ?></strong><div class="text-muted-small"><?= e(date('h:i A', strtotime($order['created_at']))) ?></div></td>
                     <td><?= e(str_replace('_', ' ', $order['order_type'])) ?></td>
                     <td><?= e($order['customer_name'] ?? $order['loyalty_name'] ?? 'Walk-in') ?></td>
-                    <td><?= status_badge($order['status']) ?></td>
+                    <td>
+                        <?= status_badge($order['status']) ?>
+                        <?php if (! empty($order['payment_failure_reason'])): ?>
+                            <div class="text-danger text-muted-small mt-1">Payment issue: <?= e($order['payment_failure_reason']) ?></div>
+                        <?php endif; ?>
+                    </td>
                     <td class="text-end"><?= e(money($order['total'])) ?></td>
                     <td class="text-end">
                         <a class="btn btn-sm btn-outline-primary" href="<?= e(site_url('pos?edit=' . $order['id'])) ?>">Edit</a>
@@ -51,12 +56,17 @@
                     <td><?= e($order['order_no']) ?></td>
                     <td><?= e($order['customer_name'] ?? 'Walk-in') ?></td>
                     <td><?= e(strtoupper($order['payment_method'] ?? '—')) ?></td>
-                    <td><?= status_badge($order['status']) ?></td>
+                    <td>
+                        <?= status_badge($order['status']) ?>
+                        <?php if ($order['status'] === 'cancelled' && ! empty($order['cancellation_reason'])): ?>
+                            <div class="text-muted-small mt-1">Reason: <?= e($order['cancellation_reason']) ?></div>
+                        <?php endif; ?>
+                    </td>
                     <td class="text-end"><?= e(money($order['total'])) ?></td>
-                    <td><a class="btn btn-sm btn-link" href="<?= e(site_url('pos/receipt/' . $order['id'])) ?>">Receipt</a></td>
+                    <td><?php if ($order['status'] === 'completed'): ?><a class="btn btn-sm btn-link" href="<?= e(site_url('pos/receipt/' . $order['id'])) ?>">Receipt</a><?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php if ($recentOrders === []): ?><tr><td colspan="6" class="text-muted">No completed orders yet.</td></tr><?php endif; ?>
+            <?php if ($recentOrders === []): ?><tr><td colspan="6" class="text-muted">No recent completed or cancelled orders.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

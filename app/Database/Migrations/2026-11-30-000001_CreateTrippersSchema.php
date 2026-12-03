@@ -234,6 +234,7 @@ class CreateTrippersSchema extends Migration
                 notes TEXT NULL,
                 stock_deducted TINYINT(1) NOT NULL DEFAULT 0,
                 cancellation_reason VARCHAR(255) NULL,
+                payment_failure_reason VARCHAR(255) NULL,
                 completed_at DATETIME NULL,
                 cancelled_at DATETIME NULL,
                 created_at DATETIME NOT NULL,

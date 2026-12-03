@@ -189,16 +189,38 @@ class PosController extends BaseController
                 throw new RuntimeException('Unknown order status.');
             }
 
-            $updated = $this->db->table('orders')
+            $order = $this->db->table('orders')
+                ->select('status')
                 ->where('id', (int) $id)
-                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->whereIn('status', ['pending', 'preparing', 'ready'])
+                ->get()
+                ->getRowArray();
+
+            if ($order === null) {
+                throw new RuntimeException('Order is no longer active.');
+            }
+
+            $allowedNext = [
+                'pending'   => ['pending', 'preparing', 'ready'],
+                'preparing' => ['preparing', 'ready'],
+                'ready'     => ['ready'],
+            ];
+            if (! in_array($status, $allowedNext[$order['status']], true)) {
+                throw new RuntimeException('Orders cannot move back to an earlier status.');
+            }
+
+            if ($status === $order['status']) {
+                return $this->json(['ok' => true, 'status' => $status]);
+            }
+
+            $this->db->table('orders')->where('id', (int) $id)
+                ->where('status', $order['status'])
                 ->update([
                     'status'     => $status,
                     'updated_at' => date('Y-m-d H:i:s'),
                 ]);
-
             if ($this->db->affectedRows() === 0) {
-                throw new RuntimeException('Order is no longer active.');
+                throw new RuntimeException('Order status changed. Refresh the queue and try again.');
             }
 
             log_trippers_activity('Status changed', 'POS', 'Order #' . (int) $id . ' moved to ' . $status);
@@ -262,6 +284,7 @@ class PosController extends BaseController
                     'stock_deducted'   => 1,
                     'completed_at'     => date('Y-m-d H:i:s'),
                     'updated_at'       => date('Y-m-d H:i:s'),
+                    'payment_failure_reason' => null,
                 ]);
 
             if ($this->db->affectedRows() === 0) {
@@ -292,6 +315,7 @@ class PosController extends BaseController
             ]);
         } catch (\Throwable $exception) {
             $this->safeRollback();
+            $this->recordPaymentFailure($orderId, $exception->getMessage());
 
             return $this->json(['ok' => false, 'message' => $exception->getMessage()], 422);
         }
@@ -330,7 +354,7 @@ class PosController extends BaseController
     public function receipt($id): string
     {
         $order = $this->orderWithCustomer((int) $id);
-        if ($order === null) {
+        if ($order === null || $order['status'] !== 'completed') {
             show_404();
         }
 
@@ -349,6 +373,21 @@ class PosController extends BaseController
             ->orderBy('orders.id', 'ASC')
             ->get()
             ->getResultArray();
+    }
+
+    private function recordPaymentFailure(int $orderId, string $reason): void
+    {
+        if ($orderId < 1) {
+            return;
+        }
+
+        $this->db->table('orders')
+            ->where('id', $orderId)
+            ->whereIn('status', ['pending', 'preparing', 'ready'])
+            ->update([
+                'payment_failure_reason' => substr($reason, 0, 255),
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
     }
 
     /**

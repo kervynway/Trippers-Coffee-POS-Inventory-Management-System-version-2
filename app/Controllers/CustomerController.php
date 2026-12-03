@@ -10,7 +10,15 @@ class CustomerController extends BaseController
     public function index(): string
     {
         $search = trim((string) ($this->request->getGet('q') ?? ''));
+        $canManageCustomers = ($this->user['role'] ?? '') === 'admin';
+        $statusFilter = $canManageCustomers && $this->request->getGet('status') === 'archived' ? 'archived' : 'active';
+        $rewardFilter = $this->request->getGet('reward') === 'ready' ? 'ready' : 'all';
         $builder = $this->db->table('customers');
+
+        $builder->where('active', $statusFilter === 'active' ? 1 : 0);
+        if ($rewardFilter === 'ready') {
+            $builder->where('reward_available', 1);
+        }
 
         if ($search !== '') {
             $builder->groupStart()
@@ -34,8 +42,11 @@ class CustomerController extends BaseController
         }, $builder->orderBy('id', 'DESC')->limit(100)->get()->getResultArray());
 
         return $this->render('customers/index', [
-            'customers' => $customers,
-            'search'    => $search,
+            'customers'          => $customers,
+            'search'             => $search,
+            'statusFilter'       => $statusFilter,
+            'rewardFilter'       => $rewardFilter,
+            'canManageCustomers'=> $canManageCustomers,
         ], 'Loyalty Customers | Trippers Coffee');
     }
 
@@ -129,21 +140,33 @@ class CustomerController extends BaseController
 
     public function store()
     {
+        $name = trim((string) $this->request->getPost('name'));
+        $phone = trim((string) $this->request->getPost('phone'));
         $validation = Services::validation();
         $validation->setRules([
             'name'  => 'required|max_length[120]',
             'phone' => 'max_length[30]',
         ]);
 
-        if (! $validation->withRequest($this->request)->run()) {
+        if (! $validation->run(['name' => $name, 'phone' => $phone])) {
             return $this->json(['ok' => false, 'errors' => $validation->getErrors()], 422);
         }
 
+        $socialHandle = ltrim(trim((string) $this->request->getPost('social_handle')), '@');
+        $duplicates = $this->findPossibleDuplicates($name, $phone, $socialHandle);
+        if ($duplicates !== [] && ! $this->request->getPost('allow_duplicate')) {
+            return $this->json([
+                'ok' => false,
+                'duplicates' => $duplicates,
+                'message' => 'A customer with the same name or contact details may already exist.',
+            ], 409);
+        }
+
         $this->db->table('customers')->insert([
-            'name'           => trim((string) $this->request->getPost('name')),
-            'phone'          => trim((string) $this->request->getPost('phone')) ?: null,
+            'name'           => $name,
+            'phone'          => $phone ?: null,
             'email'          => trim((string) $this->request->getPost('email')) ?: null,
-            'social_handle'  => ltrim(trim((string) $this->request->getPost('social_handle')), '@') ?: null,
+            'social_handle'  => $socialHandle ?: null,
             'active'         => 1,
             'created_at'     => date('Y-m-d H:i:s'),
         ]);
@@ -155,5 +178,57 @@ class CustomerController extends BaseController
             'ok' => true,
             'customer' => $this->db->table('customers')->where('id', $id)->get()->getRowArray(),
         ]);
+    }
+
+    public function archive($id)
+    {
+        return $this->setCustomerActive((int) $id, false);
+    }
+
+    public function restore($id)
+    {
+        return $this->setCustomerActive((int) $id, true);
+    }
+
+    private function setCustomerActive(int $id, bool $active)
+    {
+        $customer = $this->db->table('customers')->select('id, name, active')->where('id', $id)->get()->getRowArray();
+        if ($customer === null) {
+            return $this->json(['ok' => false, 'message' => 'Customer not found.'], 404);
+        }
+
+        $nextActive = $active ? 1 : 0;
+        if ((int) $customer['active'] === $nextActive) {
+            return $this->json(['ok' => true, 'active' => $active, 'message' => $active ? 'Customer is already active.' : 'Customer is already archived.']);
+        }
+
+        $this->db->table('customers')->where('id', $id)->where('active', $customer['active'])->update(['active' => $nextActive]);
+        if ($this->db->affectedRows() === 0) {
+            return $this->json(['ok' => false, 'message' => 'Customer status changed. Refresh and try again.'], 409);
+        }
+
+        $action = $active ? 'Restored loyalty customer' : 'Archived loyalty customer';
+        log_trippers_activity($action, 'Loyalty', 'Customer #' . $id . ' (' . $customer['name'] . ')');
+
+        return $this->json(['ok' => true, 'active' => $active]);
+    }
+
+    private function findPossibleDuplicates(string $name, string $phone, string $socialHandle): array
+    {
+        $builder = $this->db->table('customers')
+            ->select('id, name, phone, social_handle')
+            ->where('active', 1)
+            ->groupStart()
+                ->where('name', $name);
+
+        if ($phone !== '') {
+            $builder->orWhere('phone', $phone);
+        }
+        if ($socialHandle !== '') {
+            $builder->orWhere('social_handle', $socialHandle)
+                ->orWhere('social_handle', '@' . $socialHandle);
+        }
+
+        return $builder->groupEnd()->orderBy('id', 'DESC')->limit(5)->get()->getResultArray();
     }
 }

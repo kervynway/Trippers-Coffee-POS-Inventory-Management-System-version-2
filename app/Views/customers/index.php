@@ -12,6 +12,16 @@ $cupIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
                 <button class="btn btn-primary btn-sm loyalty-register-trigger" type="button" data-bs-toggle="modal" data-bs-target="#registerLoyaltyCustomer">Register Customer</button>
                 <form class="loyalty-search" method="get">
                     <input class="form-control form-control-sm" name="q" value="<?= e($search) ?>" placeholder="Search name, mobile, or handle" aria-label="Search customers">
+                    <select class="form-select form-select-sm" name="reward" aria-label="Reward filter">
+                        <option value="all"<?= $rewardFilter === 'all' ? ' selected' : '' ?>>All rewards</option>
+                        <option value="ready"<?= $rewardFilter === 'ready' ? ' selected' : '' ?>>Reward ready</option>
+                    </select>
+                    <?php if ($canManageCustomers): ?>
+                        <select class="form-select form-select-sm" name="status" aria-label="Customer status">
+                            <option value="active"<?= $statusFilter === 'active' ? ' selected' : '' ?>>Active</option>
+                            <option value="archived"<?= $statusFilter === 'archived' ? ' selected' : '' ?>>Archived</option>
+                        </select>
+                    <?php endif; ?>
                     <button class="btn btn-sm btn-outline-primary">Search</button>
                 </form>
             </div>
@@ -52,6 +62,11 @@ $cupIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
                                 <div class="loyalty-card-foot">
                                     <span class="loyalty-meta"><?= (int) $customer['reward_count'] ?> claimed</span>
                                     <button type="button" class="loyalty-history-btn" data-history-id="<?= (int) $customer['id'] ?>">View history</button>
+                                    <?php if ($canManageCustomers && $statusFilter === 'active'): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-customer-status="archive" data-customer-id="<?= (int) $customer['id'] ?>">Archive</button>
+                                    <?php elseif ($canManageCustomers): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-customer-status="restore" data-customer-id="<?= (int) $customer['id'] ?>">Restore</button>
+                                    <?php endif; ?>
                                 </div>
                             </article>
                         </div>
@@ -108,12 +123,30 @@ document.getElementById('customerForm')?.addEventListener('submit', async (event
     saveButton.disabled = true;
 
     try {
-        const response = await fetch('<?= e(site_url('customers/store')) ?>', {
+        let response = await fetch('<?= e(site_url('customers/store')) ?>', {
             method: 'POST',
             headers: { 'Accept': 'application/json' },
             body
         });
-        const result = await response.json();
+        let result = await response.json();
+        if (response.status === 409 && Array.isArray(result.duplicates) && result.duplicates.length) {
+            const matches = result.duplicates.map((customer) => {
+                const contact = customer.phone || customer.social_handle;
+                return customer.name + (contact ? ' (' + contact + ')' : '');
+            }).join('\n');
+            if (!window.confirm('Possible matching customer found:\n\n' + matches + '\n\nRegister this as a separate customer anyway?')) {
+                box.className = 'small mt-2 text-muted';
+                box.textContent = 'Registration cancelled. Check the existing customer first.';
+                return;
+            }
+            body.set('allow_duplicate', '1');
+            response = await fetch('<?= e(site_url('customers/store')) ?>', {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' },
+                body
+            });
+            result = await response.json();
+        }
         if (!response.ok || !result.ok) {
             const firstError = result.errors ? Object.values(result.errors)[0] : null;
             throw new Error(firstError || result.message || 'Could not save customer.');
@@ -129,6 +162,31 @@ document.getElementById('customerForm')?.addEventListener('submit', async (event
     } finally {
         saveButton.disabled = false;
     }
+});
+
+document.querySelectorAll('[data-customer-status]').forEach((button) => {
+    button.addEventListener('click', async () => {
+        const action = button.dataset.customerStatus;
+        const isArchive = action === 'archive';
+        const prompt = isArchive
+            ? 'Archive this customer? Their loyalty and order history will be preserved.'
+            : 'Restore this customer to the active loyalty list?';
+        if (!window.confirm(prompt)) return;
+
+        button.disabled = true;
+        try {
+            const response = await fetch('<?= e(site_url('admin/customers')) ?>/' + action + '/' + encodeURIComponent(button.dataset.customerId), {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' }
+            });
+            const result = await response.json();
+            if (!response.ok || !result.ok) throw new Error(result.message || 'Could not update customer.');
+            window.location.reload();
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : 'Could not update customer.');
+            button.disabled = false;
+        }
+    });
 });
 
 (() => {

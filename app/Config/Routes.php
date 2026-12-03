@@ -47,6 +47,9 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
 
 // Owner-only administration, inventory, reports, and audit trails.
 $routes->group('admin', ['filter' => ['auth', 'role:admin']], static function (RouteCollection $routes): void {
+    $routes->post('customers/archive/(:num)', 'CustomerController::archive/$1');
+    $routes->post('customers/restore/(:num)', 'CustomerController::restore/$1');
+
     $routes->get('inventory', 'InventoryController::index');
     $routes->post('inventory/opening', 'InventoryController::saveOpening');
     $routes->post('inventory/movement', 'InventoryController::movement');

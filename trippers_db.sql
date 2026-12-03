@@ -248,6 +248,7 @@ CREATE TABLE `orders` (
   `notes` TEXT DEFAULT NULL,
   `stock_deducted` TINYINT(1) NOT NULL DEFAULT 0,
   `cancellation_reason` VARCHAR(255) DEFAULT NULL,
+  `payment_failure_reason` VARCHAR(255) DEFAULT NULL,
   `completed_at` DATETIME DEFAULT NULL,
   `cancelled_at` DATETIME DEFAULT NULL,
   `created_at` DATETIME NOT NULL,
