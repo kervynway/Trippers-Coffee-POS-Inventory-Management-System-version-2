@@ -1,6 +1,9 @@
 /* POS cart, customization, loyalty lookup, payments, and order queue actions. */
 const TRIPPERS = (() => {
     const base = window.TRIPPERS_BASE || '';
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[char]);
     const state = {
         cart: [],
         editingOrderId: null,
@@ -54,6 +57,10 @@ const TRIPPERS = (() => {
         document.querySelectorAll('.addon-option').forEach((input) => {
             state.addons.push({
                 id: Number(input.value),
+                product_id: Number(input.dataset.productId),
+                group_id: Number(input.dataset.groupId),
+                group_name: input.dataset.groupName,
+                selection_mode: input.dataset.selectionMode,
                 name: input.dataset.name,
                 price: Number(input.dataset.price),
             });
@@ -162,25 +169,32 @@ const TRIPPERS = (() => {
             size.name + (size.adjustment ? ' (' + (size.adjustment > 0 ? '+' : '') + money(size.adjustment) + ')' : '') + '</option>'
         ).join('');
 
-        const isFruitSoda = product.name === 'Fruit Soda';
-        const addonBox = document.getElementById('customAddons');
-        addonBox.innerHTML = state.addons
-            .filter((addon) => !isFruitSoda && !addon.name.includes('Flavor'))
-            .map((addon) =>
-            '<label class="form-check"><input class="form-check-input addon-check" type="checkbox" value="' + addon.id + '" ' +
-            'data-name="' + addon.name + '" data-price="' + addon.price + '"> <span class="form-check-label">' +
-            addon.name + ' <span class="text-muted-small">+' + money(addon.price) + '</span></span></label>'
-        ).join('');
-        addonBox.closest('.mt-3').classList.toggle('d-none', isFruitSoda);
-
-        const flavorBox = document.getElementById('customFlavorBox');
-        const flavorSelect = document.getElementById('customFlavor');
-        flavorSelect.innerHTML = '<option value="">Choose a flavour</option>' + state.addons
-            .filter((addon) => addon.name.includes('Flavor'))
-            .map((addon) => '<option value="' + addon.id + '" data-name="' + addon.name + '">' + addon.name.replace(' Flavor', '') + '</option>')
-            .join('');
-        flavorBox.classList.toggle('d-none', !isFruitSoda);
-        flavorSelect.value = '';
+        const productAddons = state.addons.filter((addon) => addon.product_id === productId);
+        const groups = new Map();
+        productAddons.forEach((addon) => {
+            if (!groups.has(addon.group_id)) {
+                groups.set(addon.group_id, {
+                    id: addon.group_id,
+                    name: addon.group_name,
+                    selection_mode: addon.selection_mode,
+                    options: [],
+                });
+            }
+            groups.get(addon.group_id).options.push(addon);
+        });
+        document.getElementById('customOptionGroups').innerHTML = Array.from(groups.values()).map((group) => {
+            let controls;
+            if (group.selection_mode === 'single_required') {
+                controls = '<select class="form-select addon-single-select" data-group-id="' + group.id + '"><option value="">Choose one</option>' +
+                    group.options.map((addon) => '<option value="' + addon.id + '" data-name="' + escapeHtml(addon.name) + '" data-price="' + addon.price + '">' + escapeHtml(addon.name) + (addon.price ? ' (+' + money(addon.price) + ')' : '') + '</option>').join('') + '</select>';
+            } else {
+                controls = group.options.map((addon) =>
+                    '<label class="form-check"><input class="form-check-input addon-check" type="checkbox" value="' + addon.id + '" data-group-id="' + group.id + '" data-name="' + escapeHtml(addon.name) + '" data-price="' + addon.price + '"> <span class="form-check-label">' +
+                    escapeHtml(addon.name) + ' <span class="text-muted-small">+' + money(addon.price) + '</span></span></label>'
+                ).join('');
+            }
+            return '<div class="mb-3"><label class="form-label">' + escapeHtml(group.name) + (group.selection_mode === 'single_required' ? ' <span class="text-danger">*</span>' : '') + '</label>' + controls + '</div>';
+        }).join('');
 
         document.getElementById('customProductName').textContent = product.name;
         document.getElementById('customProductId').value = product.id;
@@ -197,19 +211,19 @@ const TRIPPERS = (() => {
         let addons = Array.from(document.querySelectorAll('.addon-check:checked')).map((input) => ({
             addon_id: Number(input.value), name: input.dataset.name, price: Number(input.dataset.price),
         }));
-        let notes = '';
-        if (product.name === 'Fruit Soda') {
-            const flavorOption = document.getElementById('customFlavor').selectedOptions[0];
-            if (!flavorOption || !flavorOption.value) {
-                message('Choose a fruit soda flavour.');
+        const notes = '';
+        for (const select of document.querySelectorAll('.addon-single-select')) {
+            const selectedOption = select.selectedOptions[0];
+            if (!selectedOption || !selectedOption.value) {
+                const groupLabel = select.closest('.mb-3').querySelector('.form-label').textContent.replace('*', '').trim();
+                message('Choose one option from ' + groupLabel + '.');
                 return;
             }
-            addons = [{
-                addon_id: Number(flavorOption.value),
-                name: flavorOption.dataset.name,
-                price: 0,
-            }];
-            notes = 'Flavour: ' + flavorOption.textContent;
+            addons.push({
+                addon_id: Number(selectedOption.value),
+                name: selectedOption.dataset.name,
+                price: Number(selectedOption.dataset.price || 0),
+            });
         }
         const quantity = Math.max(1, Number(document.getElementById('customQuantity').value || 1));
 

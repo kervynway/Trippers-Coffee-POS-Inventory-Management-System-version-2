@@ -1366,13 +1366,26 @@ html[data-theme="light"] .report-filter:hover { color: var(--report-cream); back
     border-radius: 50%;
     background: var(--report-filter-bg);
     cursor: pointer;
+    transition: transform .18s ease, border-color .18s ease, background-color .18s ease;
 }
-.report-calendar-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
+.report-calendar-toggle:active { transform: scale(.92); }
+.report-calendar-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; transition: transform .24s ease; }
+.report-calendar-toggle[aria-expanded="true"] svg { transform: rotate(-8deg) scale(1.08); }
 .report-filter.active,
 html[data-theme="dark"] .report-filter.active { color: #20170d; background: linear-gradient(100deg, #ddc18a, #c99d50); }
 html[data-theme="light"] .report-filter.active { color: #fffdf8; background: linear-gradient(100deg, #8a5a36, #6f4429); }
 .reports-range { display: flex; align-items: center; gap: 8px; }
 .reports-range[hidden] { display: none; }
+.reports-range:not([hidden]):not(.is-closing) { animation: report-range-enter 240ms ease-out both; transform-origin: right top; }
+.reports-range.is-closing { animation: report-range-exit 180ms ease-in both; transform-origin: right top; }
+@keyframes report-range-enter {
+    from { opacity: 0; transform: translateY(-6px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes report-range-exit {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-4px) scale(.98); }
+}
 .report-range-dash { color: var(--report-muted); }
 .report-date {
     padding: 6px 8px;
@@ -1465,6 +1478,10 @@ html[data-theme="light"] .report-date { color-scheme: light; }
 
 @media (prefers-reduced-motion: reduce) {
     .report-filter { transition: none; }
+    .report-calendar-toggle,
+    .report-calendar-toggle svg { transition: none; }
+    .reports-range:not([hidden]),
+    .reports-range.is-closing { animation: none; }
     .report-donut-center.report-center-reveal { animation: none !important; }
     .report-donut-center.report-center-waiting { opacity: 1; }
 }

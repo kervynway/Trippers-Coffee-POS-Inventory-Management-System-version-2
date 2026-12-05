@@ -29,6 +29,7 @@ class CatalogController extends BaseController
                 ->join('products', 'products.id = product_sizes.product_id')
                 ->orderBy('product_sizes.product_id', 'ASC')->get()->getResultArray(),
             'addons'      => $this->db->table('addons')->orderBy('sort_order', 'ASC')->get()->getResultArray(),
+            'productAddonGroups' => $this->productAddonGroups(),
             'ingredients' => $this->db->table('ingredients')->orderBy('name', 'ASC')->get()->getResultArray(),
             'recipes'     => $this->db->table('product_recipes')
                 ->select('product_recipes.*, products.name AS product_name, product_sizes.name AS size_name, addons.name AS addon_name, ingredients.name AS ingredient_name, ingredients.unit')
@@ -56,6 +57,7 @@ class CatalogController extends BaseController
             $id   = (int) $this->request->getPost('id');
             $data = $this->buildData($type);
             $table = $this->tables[$type];
+            $productAddonGroups = $type === 'product' ? $this->normalizeProductAddonGroups() : [];
 
             if ($type === 'product') {
                 $data['slug'] = $this->uniqueProductSlug(
@@ -84,11 +86,17 @@ class CatalogController extends BaseController
 
             if ($id > 0) {
                 $this->db->table($table)->where('id', $id)->update($data);
+                $savedId = $id;
                 $message = ucfirst($type) . ' updated.';
             } else {
                 $data['created_at'] = date('Y-m-d H:i:s');
                 $this->db->table($table)->insert($data);
+                $savedId = (int) $this->db->insertID();
                 $message = ucfirst($type) . ' created.';
+            }
+
+            if ($type === 'product') {
+                $this->syncProductAddonGroups($savedId, $productAddonGroups);
             }
 
             if ($type === 'product' && $oldImagePath !== null && $oldImagePath !== $data['image_path']) {
@@ -191,6 +199,107 @@ class CatalogController extends BaseController
                     'created_at'   => date('Y-m-d H:i:s'),
                 ];
         }
+    }
+
+    private function productAddonGroups(): array
+    {
+        $rows = $this->db->table('product_addon_groups')
+            ->select('product_addon_groups.*, product_addons.addon_id')
+            ->join('product_addons', 'product_addons.group_id = product_addon_groups.id', 'left')
+            ->orderBy('product_addon_groups.product_id')->orderBy('product_addon_groups.sort_order')
+            ->get()->getResultArray();
+        $map = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            if (! isset($map[(int) $row['product_id']][$id])) {
+                $map[(int) $row['product_id']][$id] = [
+                    'name' => $row['name'],
+                    'selection_mode' => $row['selection_mode'],
+                    'addon_ids' => [],
+                ];
+            }
+            if ($row['addon_id'] !== null) {
+                $map[(int) $row['product_id']][$id]['addon_ids'][] = (int) $row['addon_id'];
+            }
+        }
+        foreach ($map as $productId => $groups) {
+            $map[$productId] = array_values($groups);
+        }
+        return $map;
+    }
+
+    private function syncProductAddonGroups(int $productId, array $groups): void
+    {
+        $this->db->transBegin();
+        try {
+            $this->db->table('product_addon_groups')->where('product_id', $productId)->delete();
+            foreach ($groups as $sortOrder => $group) {
+                $this->db->table('product_addon_groups')->insert([
+                    'product_id' => $productId,
+                    'name' => $group['name'],
+                    'selection_mode' => $group['selection_mode'],
+                    'sort_order' => $sortOrder + 1,
+                    'created_at' => date('Y-m-d H:i:s'),
+                ]);
+                $groupId = (int) $this->db->insertID();
+                foreach ($group['addon_ids'] as $addonId) {
+                    $this->db->table('product_addons')->insert([
+                        'group_id' => $groupId,
+                        'addon_id' => $addonId,
+                        'created_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+            $this->db->transCommit();
+        } catch (\Throwable $exception) {
+            $this->db->transRollback();
+            throw $exception;
+        }
+    }
+
+    private function normalizeProductAddonGroups(): array
+    {
+        $postedGroups = $this->request->getPost('addon_groups');
+        if (! is_array($postedGroups)) {
+            return [];
+        }
+
+        $groups = [];
+        $usedAddonIds = [];
+        foreach ($postedGroups as $posted) {
+            if (! is_array($posted)) {
+                continue;
+            }
+            $name = trim((string) ($posted['name'] ?? ''));
+            $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($posted['addon_ids'] ?? [])))));
+            if ($name === '' && $ids === []) {
+                continue;
+            }
+            if ($name === '') {
+                throw new RuntimeException('Give each option group a name.');
+            }
+            if ($ids === []) {
+                throw new RuntimeException('Choose at least one add-on for the “' . $name . '” group.');
+            }
+            if (array_intersect($ids, $usedAddonIds) !== []) {
+                throw new RuntimeException('An add-on can only belong to one option group per drink.');
+            }
+
+            $activeIds = $this->db->table('addons')->select('id')->whereIn('id', $ids)
+                ->where('active', 1)->get()->getResultArray();
+            $activeIds = array_map(static fn ($row) => (int) $row['id'], $activeIds);
+            if (count($activeIds) !== count($ids)) {
+                throw new RuntimeException('One or more selected add-ons are inactive.');
+            }
+
+            $groups[] = [
+                'name' => mb_substr($name, 0, 100),
+                'selection_mode' => ($posted['selection_mode'] ?? '') === 'single_required' ? 'single_required' : 'multiple',
+                'addon_ids' => $activeIds,
+            ];
+            $usedAddonIds = array_merge($usedAddonIds, $activeIds);
+        }
+        return $groups;
     }
 
     private function slug(string $value): string

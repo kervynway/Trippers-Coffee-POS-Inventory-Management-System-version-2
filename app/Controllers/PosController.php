@@ -29,11 +29,34 @@ class PosController extends BaseController
             ->get()
             ->getResultArray();
 
-        $addons = $this->db->table('addons')
-            ->where('active', 1)
-            ->orderBy('sort_order', 'ASC')
-            ->get()
-            ->getResultArray();
+        $productAddonGroups = [];
+        foreach ($this->db->table('product_addon_groups')
+            ->select('product_addon_groups.id AS group_id, product_addon_groups.product_id, product_addon_groups.name AS group_name, product_addon_groups.selection_mode, addons.id AS addon_id, addons.name AS addon_name, addons.price')
+            ->join('product_addons', 'product_addons.group_id = product_addon_groups.id')
+            ->join('addons', 'addons.id = product_addons.addon_id')
+            ->where('addons.active', 1)
+            ->orderBy('product_addon_groups.sort_order', 'ASC')
+            ->orderBy('addons.sort_order', 'ASC')
+            ->get()->getResultArray() as $row) {
+            $productId = (int) $row['product_id'];
+            $groupId = (int) $row['group_id'];
+            if (! isset($productAddonGroups[$productId][$groupId])) {
+                $productAddonGroups[$productId][$groupId] = [
+                    'group_id' => $groupId,
+                    'group_name' => $row['group_name'],
+                    'selection_mode' => $row['selection_mode'],
+                    'options' => [],
+                ];
+            }
+            $productAddonGroups[$productId][$groupId]['options'][] = [
+                'id' => (int) $row['addon_id'],
+                'name' => $row['addon_name'],
+                'price' => (float) $row['price'],
+            ];
+        }
+        foreach ($productAddonGroups as $productId => $groups) {
+            $productAddonGroups[$productId] = array_values($groups);
+        }
 
         $grouped = [];
         foreach ($products as $product) {
@@ -44,7 +67,7 @@ class PosController extends BaseController
         return $this->render('pos/index', [
             'groupedProducts' => $grouped,
             'sizes'           => $sizes,
-            'addons'          => $addons,
+            'productAddonGroups' => $productAddonGroups,
             'discounts'       => $this->db->table('discounts')->where('active', 1)->get()->getResultArray(),
             'activeOrders'    => $this->activeOrderList(),
         ], 'Point of Sale | Trippers Coffee');
@@ -533,7 +556,37 @@ class PosController extends BaseController
             $addons    = [];
             $addonTotal = 0.0;
 
-            foreach ($line['addons'] as $addonId) {
+            $groups = $this->db->table('product_addon_groups')
+                ->select('product_addon_groups.id, product_addon_groups.name, product_addon_groups.selection_mode, product_addons.addon_id')
+                ->join('product_addons', 'product_addons.group_id = product_addon_groups.id')
+                ->join('addons', 'addons.id = product_addons.addon_id')
+                ->where('product_addon_groups.product_id', $product['id'])
+                ->where('addons.active', 1)
+                ->get()->getResultArray();
+            $availableAddonIds = [];
+            $groupModes = [];
+            $groupNames = [];
+            $addonGroupIds = [];
+            foreach ($groups as $group) {
+                $groupId = (int) $group['id'];
+                $addonId = (int) $group['addon_id'];
+                $availableAddonIds[] = $addonId;
+                $groupModes[$groupId] = $group['selection_mode'];
+                $groupNames[$groupId] = $group['name'];
+                $addonGroupIds[$addonId] = $groupId;
+            }
+            $selectedAddonIds = array_values(array_unique($line['addons']));
+            if (array_diff($selectedAddonIds, $availableAddonIds) !== []) {
+                throw new RuntimeException('One of the selected add-ons is not available for this drink.');
+            }
+            foreach ($groupModes as $groupId => $mode) {
+                $selectedInGroup = array_filter($selectedAddonIds, static fn ($addonId) => ($addonGroupIds[$addonId] ?? null) === $groupId);
+                if ($mode === 'single_required' && count($selectedInGroup) !== 1) {
+                    throw new RuntimeException('Choose one option from ' . $groupNames[$groupId] . ' for ' . $product['name'] . '.');
+                }
+            }
+
+            foreach ($selectedAddonIds as $addonId) {
                 $addon = $this->db->table('addons')->where('id', $addonId)->where('active', 1)->get()->getRowArray();
                 if ($addon === null) {
                     continue;

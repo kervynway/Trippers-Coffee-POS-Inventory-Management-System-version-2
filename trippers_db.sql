@@ -17,6 +17,8 @@ DROP TABLE IF EXISTS `stock_movements`;
 DROP TABLE IF EXISTS `daily_stocks`;
 DROP TABLE IF EXISTS `shifts`;
 DROP TABLE IF EXISTS `product_recipes`;
+DROP TABLE IF EXISTS `product_addons`;
+DROP TABLE IF EXISTS `product_addon_groups`;
 DROP TABLE IF EXISTS `ingredients`;
 DROP TABLE IF EXISTS `addons`;
 DROP TABLE IF EXISTS `product_sizes`;
@@ -76,6 +78,7 @@ CREATE TABLE `products` (
   `description` VARCHAR(255) DEFAULT NULL,
   `image_path` VARCHAR(255) DEFAULT NULL,
   `base_price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `addon_selection_mode` VARCHAR(20) NOT NULL DEFAULT 'multiple',
   `active` TINYINT(1) NOT NULL DEFAULT 1,
   `sort_order` INT NOT NULL DEFAULT 0,
   `created_at` DATETIME NOT NULL,
@@ -108,6 +111,28 @@ CREATE TABLE `addons` (
   `created_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_addons_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `product_addon_groups` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(100) NOT NULL,
+  `selection_mode` VARCHAR(20) NOT NULL DEFAULT 'multiple',
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_product_addon_groups_product` (`product_id`),
+  CONSTRAINT `fk_product_addon_groups_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `product_addons` (
+  `group_id` INT UNSIGNED NOT NULL,
+  `addon_id` INT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`group_id`, `addon_id`),
+  KEY `idx_product_addons_addon` (`addon_id`),
+  CONSTRAINT `fk_product_addons_group` FOREIGN KEY (`group_id`) REFERENCES `product_addon_groups` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_product_addons_addon` FOREIGN KEY (`addon_id`) REFERENCES `addons` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `ingredients` (
@@ -429,6 +454,30 @@ INSERT INTO `addons` (`id`, `name`, `price`, `active`, `sort_order`, `created_at
 (5, 'Whipped Cream', 15.00, 0, 5, NOW()),
 (6, 'Oat Milk', 25.00, 0, 6, NOW()),
 (7, 'Upsize', 20.00, 1, 2, NOW());
+
+INSERT INTO `addons` (`id`, `name`, `price`, `active`, `sort_order`, `created_at`) VALUES
+(8, 'Green Apple Flavor', 0.00, 1, 3, NOW()),
+(9, 'Strawberry Flavor', 0.00, 1, 4, NOW()),
+(10, 'Blueberry Flavor', 0.00, 1, 5, NOW()),
+(11, 'Lychee Flavor', 0.00, 1, 6, NOW());
+
+INSERT INTO `product_addon_groups` (`product_id`, `name`, `selection_mode`, `sort_order`, `created_at`)
+SELECT p.id, 'Add-ons', 'multiple', 1, NOW() FROM `products` p
+WHERE p.active = 1 AND p.id <> 28;
+INSERT INTO `product_addons` (`group_id`, `addon_id`, `created_at`)
+SELECT g.id, a.id, NOW() FROM `product_addon_groups` g
+JOIN `products` p ON p.id = g.product_id CROSS JOIN `addons` a
+WHERE g.name = 'Add-ons' AND (a.id = 7 OR (a.id = 1 AND p.category_id = 5));
+INSERT INTO `product_addon_groups` (`product_id`, `name`, `selection_mode`, `sort_order`, `created_at`) VALUES
+(28, 'Flavour', 'single_required', 1, NOW()),
+(28, 'Add-ons', 'multiple', 2, NOW());
+INSERT INTO `product_addons` (`group_id`, `addon_id`, `created_at`)
+SELECT g.id, a.id, NOW() FROM `product_addon_groups` g JOIN `addons` a
+WHERE g.product_id = 28 AND g.name = 'Flavour' AND a.id BETWEEN 8 AND 11;
+INSERT INTO `product_addons` (`group_id`, `addon_id`, `created_at`)
+SELECT g.id, 7, NOW() FROM `product_addon_groups` g
+WHERE g.product_id = 28 AND g.name = 'Add-ons';
+UPDATE `products` SET `addon_selection_mode` = 'single_required' WHERE `id` = 28;
 
 INSERT INTO `ingredients` (`id`, `name`, `unit`, `low_stock_threshold`, `active`, `created_at`) VALUES
 (1, 'Espresso Beans', 'g', 100.000, 1, NOW()),

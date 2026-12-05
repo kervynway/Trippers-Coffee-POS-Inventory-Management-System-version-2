@@ -22,7 +22,7 @@ class TrippersSeeder extends Seeder
         $tables = [
             'activity_logs', 'refunds', 'loyalty_events', 'order_item_addons', 'order_items',
             'orders', 'stock_movements', 'daily_stocks', 'shifts', 'product_recipes',
-            'addons', 'product_sizes', 'products', 'categories', 'customers', 'discounts',
+            'product_addons', 'product_addon_groups', 'addons', 'product_sizes', 'products', 'categories', 'customers', 'discounts',
             'ingredients', 'users',
         ];
 
@@ -34,6 +34,7 @@ class TrippersSeeder extends Seeder
 
         $this->seedUsers();
         $this->seedCatalog();
+        $this->seedProductAddons();
         $this->seedRecipes();
         $this->seedDailyStock();
         $this->seedCustomersAndDiscounts();
@@ -137,6 +138,65 @@ class TrippersSeeder extends Seeder
             $this->db->table('ingredients')->insert([
                 'name' => $name, 'unit' => $unit, 'low_stock_threshold' => $threshold,
                 'active' => 1, 'created_at' => $this->now,
+            ]);
+        }
+    }
+
+    private function seedProductAddons(): void
+    {
+        $products = $this->db->table('products')
+            ->select('products.id, products.slug, categories.slug AS category_slug')
+            ->join('categories', 'categories.id = products.category_id')
+            ->where('products.active', 1)
+            ->get()->getResultArray();
+        $addons = $this->db->table('addons')->where('active', 1)->get()->getResultArray();
+
+        foreach ($products as $product) {
+            $flavors = $product['slug'] === 'fruit-soda'
+                ? array_values(array_filter($addons, static fn ($addon) => str_ends_with(strtolower($addon['name']), 'flavor')))
+                : [];
+            $extras = array_values(array_filter($addons, function ($addon) use ($product): bool {
+                $name = strtolower($addon['name']);
+                if (str_ends_with($name, 'flavor')) {
+                    return false;
+                }
+                if ($name === 'extra shot') {
+                    return $product['category_slug'] === 'coffee';
+                }
+                return true;
+            }));
+
+            if ($product['slug'] === 'fruit-soda' && ! array_filter($extras, static fn ($addon) => strtolower($addon['name']) === 'upsize')) {
+                $upsize = $this->db->table('addons')->where('name', 'Upsize')->where('active', 1)->get()->getRowArray();
+                if ($upsize !== null) {
+                    $extras[] = $upsize;
+                }
+            }
+
+            if ($flavors !== []) {
+                $this->seedProductAddonGroup((int) $product['id'], 'Flavour', 'single_required', $flavors);
+            }
+            if ($extras !== []) {
+                $this->seedProductAddonGroup((int) $product['id'], 'Add-ons', 'multiple', $extras);
+            }
+        }
+    }
+
+    private function seedProductAddonGroup(int $productId, string $name, string $mode, array $addons): void
+    {
+        $this->db->table('product_addon_groups')->insert([
+            'product_id' => $productId,
+            'name' => $name,
+            'selection_mode' => $mode,
+            'sort_order' => $name === 'Flavour' ? 1 : 2,
+            'created_at' => $this->now,
+        ]);
+        $groupId = (int) $this->db->insertID();
+        foreach ($addons as $addon) {
+            $this->db->table('product_addons')->insert([
+                'group_id' => $groupId,
+                'addon_id' => (int) $addon['id'],
+                'created_at' => $this->now,
             ]);
         }
     }

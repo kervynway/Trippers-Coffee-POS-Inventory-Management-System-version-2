@@ -9,6 +9,9 @@ $options = [
     'addons'      => $toOptions($addons, 'name'),
     'ingredients' => $toOptions($ingredients, 'name'),
 ];
+$options['addons'] = array_values(array_map(static fn ($row) => [
+    'value' => (int) $row['id'], 'label' => (string) $row['name'],
+], array_filter($addons, static fn ($row) => (int) $row['active'] === 1)));
 $options['sizes'] = array_map(static fn ($row) => [
     'value' => (int) $row['id'], 'label' => $row['product_name'] . ' · ' . $row['name'],
 ], $sizes);
@@ -123,6 +126,7 @@ $options['sizes'] = array_map(static fn ($row) => [
 <script>
 const CATALOG_OPTIONS = <?= json_encode($options, JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const PRODUCT_IMAGE_URL = <?= json_encode(site_url('product-image')) ?>;
+const PRODUCT_ADDON_GROUPS = <?= json_encode($productAddonGroups, JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const CATALOG_TAB_STORAGE_KEY = 'trippers.catalog.activeTab';
 const CATALOG_FIELDS = {
     category: [
@@ -132,6 +136,7 @@ const CATALOG_FIELDS = {
     product: [
         ['category_id', 'Category', 'select', 'categories'], ['name', 'Name', 'text'],
         ['description', 'Description', 'text'], ['base_price', 'Base price', 'number'],
+        ['addon_groups', 'Option groups', 'addonGroups'],
         ['sort_order', 'Sort order', 'number'], ['active', 'Active', 'checkbox'],
         ['image', 'Product image', 'file']
     ],
@@ -164,6 +169,10 @@ function catalogField(definition) {
         const options = (CATALOG_OPTIONS[source] || []).map((option) =>
             '<option value="' + option.value + '">' + option.label.replace(/"/g, '&quot;') + '</option>').join('');
         control = '<select class="form-select" name="' + name + '">' + (type === 'selectOptional' ? '<option value="">— None —</option>' : '') + options + '</select>';
+    } else if (type === 'addonGroups') {
+        return '<div class="col-12"><label class="form-label">' + label + '</label><div id="productAddonGroups"></div>' +
+            '<button type="button" class="btn btn-sm btn-outline-primary mt-2" id="addProductAddonGroup">Add option group</button>' +
+            '<div class="form-text">Each group has its own selection rule. For example, require one flavour and allow optional add-ons like Upsize.</div></div>';
     } else if (type === 'file') {
         return '<div class="col-12"><label class="form-label">' + label + '</label><input class="form-control" type="file" name="' + name + '" accept="image/jpeg,image/png,image/webp"><div class="form-text">JPG, PNG, or WebP; maximum 5 MB. The saved photo is cropped to portrait without stretching.</div>' +
             '<div class="product-crop-editor d-none" id="productCropEditor">' +
@@ -181,6 +190,37 @@ function catalogField(definition) {
         control = '<input class="form-control" type="' + (type === 'number' ? 'number' : 'text') + '" name="' + name + '"' + step + '>';
     }
     return '<div class="col-md-6"><label class="form-label">' + label + '</label>' + control + '</div>';
+}
+
+function escapeCatalogHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+}
+
+function optionGroupMarkup(group, index) {
+    const selected = (group.addon_ids || []).map(Number);
+    const options = (CATALOG_OPTIONS.addons || []).map((option) =>
+        '<label class="form-check"><input class="form-check-input" type="checkbox" name="addon_groups[' + index + '][addon_ids][]" value="' + option.value + '"' + (selected.includes(Number(option.value)) ? ' checked' : '') + '> <span class="form-check-label">' + escapeCatalogHtml(option.label) + '</span></label>'
+    ).join('');
+    return '<div class="card card-body mb-2" data-option-group>' +
+        '<div class="d-flex justify-content-between align-items-center mb-2"><strong>Option group ' + (index + 1) + '</strong><button type="button" class="btn btn-sm btn-outline-danger" data-remove-option-group>Remove</button></div>' +
+        '<div class="row g-2 mb-2"><div class="col-md-6"><label class="form-label">Group name</label><input class="form-control" name="addon_groups[' + index + '][name]" maxlength="100" value="' + escapeCatalogHtml(group.name || '') + '" placeholder="Flavour or Add-ons"></div>' +
+        '<div class="col-md-6"><label class="form-label">Selection rule</label><select class="form-select" name="addon_groups[' + index + '][selection_mode]"><option value="multiple"' + (group.selection_mode !== 'single_required' ? ' selected' : '') + '>Choose any (optional)</option><option value="single_required"' + (group.selection_mode === 'single_required' ? ' selected' : '') + '>Choose one (required)</option></select></div></div>' +
+        '<div class="small text-muted mb-1">Options</div>' + (options || '<div class="text-muted-small">Add active options in the Add-ons tab first.</div>') + '</div>';
+}
+
+function initializeProductAddonGroups(fields, groups) {
+    const container = fields.querySelector('#productAddonGroups');
+    const addButton = fields.querySelector('#addProductAddonGroup');
+    let nextIndex = 0;
+    const addGroup = (group = {}) => {
+        container.insertAdjacentHTML('beforeend', optionGroupMarkup(group, nextIndex++));
+    };
+    (groups || []).forEach(addGroup);
+    addButton.addEventListener('click', () => addGroup());
+    container.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-remove-option-group]');
+        if (button) button.closest('[data-option-group]').remove();
+    });
 }
 
 function openCatalog(type, data) {
@@ -232,6 +272,7 @@ function openCatalog(type, data) {
     });
 
     if (type === 'product') {
+        initializeProductAddonGroups(fields, PRODUCT_ADDON_GROUPS[String(values.id)] || []);
         initializeProductCropper(fields);
     }
 

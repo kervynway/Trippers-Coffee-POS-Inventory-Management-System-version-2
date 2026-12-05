@@ -92,6 +92,8 @@ php spark migrate
 
 This adds the current Trippers Coffee menu and deactivates the old demo catalog. Do **not** run the seeder on a live database; it clears POS data. Configure product ingredient recipes in **Catalog & Recipes**, then open daily stock quantities before relying on automatic stock deductions.
 
+In **Catalog & Recipes → Drinks**, edit a drink to add option groups. Each group can allow any number of selections or require exactly one. Create options in the **Add-ons** tab first. For example, Fruit Soda can have a required **Flavour** group and an optional **Add-ons** group with Upsize, while coffee drinks can have an optional group with Extra Shot and Upsize.
+
 ## 3. Configuration
 
 `.env` is already configured for:

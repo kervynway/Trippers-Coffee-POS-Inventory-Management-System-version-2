@@ -1,8 +1,12 @@
 <?php foreach ($sizes as $size): ?>
     <span class="size-option d-none" data-size-id="<?= (int) $size['id'] ?>" data-product-id="<?= (int) $size['product_id'] ?>" data-size-name="<?= e($size['name']) ?>" data-adjustment="<?= e($size['price_adjustment']) ?>" data-default="<?= (int) $size['is_default'] ?>"></span>
 <?php endforeach; ?>
-<?php foreach ($addons as $addon): ?>
-    <input class="addon-option d-none" type="checkbox" value="<?= (int) $addon['id'] ?>" data-name="<?= e($addon['name']) ?>" data-price="<?= e($addon['price']) ?>">
+<?php foreach ($productAddonGroups as $productId => $groups): ?>
+    <?php foreach ($groups as $group): ?>
+        <?php foreach ($group['options'] as $addon): ?>
+            <input class="addon-option d-none" type="checkbox" data-product-id="<?= (int) $productId ?>" data-group-id="<?= (int) $group['group_id'] ?>" data-group-name="<?= e($group['group_name']) ?>" data-selection-mode="<?= e($group['selection_mode']) ?>" value="<?= (int) $addon['id'] ?>" data-name="<?= e($addon['name']) ?>" data-price="<?= e($addon['price']) ?>">
+        <?php endforeach; ?>
+    <?php endforeach; ?>
 <?php endforeach; ?>
 
 <div class="pos-screen">
@@ -150,16 +154,7 @@
                         <input class="form-control" id="customQuantity" type="number" min="1" value="1">
                     </div>
                 </div>
-                <div class="mt-3">
-                    <label class="form-label">Add-ons</label>
-                    <div id="customAddons" class="row g-1"></div>
-                </div>
-                <div class="mt-3 d-none" id="customFlavorBox">
-                    <label class="form-label" for="customFlavor">Fruit soda flavour</label>
-                    <select class="form-select" id="customFlavor">
-                        <option value="">Choose a flavour</option>
-                    </select>
-                </div>
+                <div class="mt-3" id="customOptionGroups"></div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

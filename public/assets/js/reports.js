@@ -537,6 +537,25 @@
         });
     }
 
+    function setCustomRangeOpen(range, isOpen) {
+        if (isOpen) {
+            range.hidden = false;
+            range.removeAttribute('inert');
+            range.removeAttribute('aria-hidden');
+            range.classList.remove('is-closing');
+            return;
+        }
+        if (range.hidden || range.classList.contains('is-closing')) return;
+
+        range.setAttribute('inert', '');
+        range.setAttribute('aria-hidden', 'true');
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            range.hidden = true;
+            return;
+        }
+        range.classList.add('is-closing');
+    }
+
     async function refresh(params, animate = false) {
         const token = ++requestToken;
         const query = new URLSearchParams(params).toString();
@@ -631,6 +650,17 @@
         categoryCanvas.addEventListener('mouseleave', () => hideTooltip('categoryTooltip'));
     }
 
+    const customRange = document.querySelector('[data-custom-range]');
+    if (customRange) {
+        const finishRangeClose = (event) => {
+            if (event.target !== customRange || !customRange.classList.contains('is-closing')) return;
+            customRange.hidden = true;
+            customRange.classList.remove('is-closing');
+        };
+        customRange.addEventListener('animationend', finishRangeClose);
+        customRange.addEventListener('animationcancel', finishRangeClose);
+    }
+
     document.querySelectorAll('[data-period]').forEach((button) => {
         button.addEventListener('click', (event) => {
             event.preventDefault();
@@ -639,10 +669,10 @@
             const range = document.querySelector('[data-custom-range]');
             if (period === 'custom') {
                 if (!range) return;
-                const isOpen = range.hidden;
-                range.hidden = !isOpen;
-                button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-                if (isOpen) {
+                const isOpen = !range.hidden && !range.classList.contains('is-closing');
+                setCustomRangeOpen(range, !isOpen);
+                button.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
+                if (!isOpen) {
                     setActivePeriod(period);
                 } else if (state.period !== 'custom') {
                     setActivePeriod(state.period);
@@ -650,7 +680,7 @@
                 return;
             }
             setActivePeriod(period);
-            if (range) range.hidden = true;
+            if (range) setCustomRangeOpen(range, false);
             document.querySelector('.report-calendar-toggle')?.setAttribute('aria-expanded', 'false');
             refresh({ period }, true);
         });
