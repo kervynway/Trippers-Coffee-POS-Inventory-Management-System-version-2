@@ -15,11 +15,27 @@ $options['addons'] = array_values(array_map(static fn ($row) => [
 $options['sizes'] = array_map(static fn ($row) => [
     'value' => (int) $row['id'], 'label' => $row['product_name'] . ' · ' . $row['name'],
 ], $sizes);
+
+$recipeGroups = [];
+foreach ($recipes as $row) {
+    $isAddon = ! empty($row['addon_id']);
+    $groupKey = $isAddon
+        ? 'addon-' . $row['addon_id']
+        : 'product-' . $row['product_id'] . '-size-' . ($row['size_id'] ?? 'any');
+    if (! isset($recipeGroups[$groupKey])) {
+        $recipeGroups[$groupKey] = [
+            'title' => $isAddon ? 'Add-on: ' . $row['addon_name'] : $row['product_name'],
+            'scope' => $isAddon ? 'Any drink size' : ($row['size_name'] ?? 'Any size fallback'),
+            'rows' => [],
+        ];
+    }
+    $recipeGroups[$groupKey]['rows'][] = $row;
+}
 ?>
 
 <div class="d-flex justify-content-between align-items-end mb-3">
-    <div><h4 class="mb-0">Catalog & Recipes</h4><div class="text-muted-small">Manage drinks, sizes, add-ons, ingredients, and exact recipe quantities.</div></div>
-    <button class="btn btn-outline-primary btn-sm" data-add="recipe">Add recipe line</button>
+    <div><h4 class="mb-0">Catalog & Stock</h4><div class="text-muted-small">Set which ingredients each drink and add-on uses.</div></div>
+    <button class="btn btn-outline-primary btn-sm" data-add="recipe">Add ingredient usage</button>
 </div>
 
 <ul class="nav nav-tabs catalog-tabs" role="tablist">
@@ -28,7 +44,7 @@ $options['sizes'] = array_map(static fn ($row) => [
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-size">Sizes</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-addon">Add-ons</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ingredient">Ingredients</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-recipe">Recipes</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-recipe">Ingredients per drink</button></li>
 </ul>
 
 <div class="tab-content pt-3">
@@ -47,7 +63,7 @@ $options['sizes'] = array_map(static fn ($row) => [
 
     <div class="tab-pane fade" id="tab-product">
         <div class="card"><div class="card-header d-flex justify-content-between"><span>Drinks</span><button class="btn btn-sm btn-primary" data-add="product">Add drink</button></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Photo</th><th>Name</th><th>Category</th><th class="text-end">Base price</th><th>Active</th><th></th></tr></thead><tbody>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Photo</th><th>Name</th><th>Category</th><th class="text-end">Base price</th><th>Active</th><th>Stock setup</th><th></th></tr></thead><tbody>
         <?php foreach ($products as $row): ?>
             <tr><td><?= (int) $row['id'] ?></td><td>
                 <?php if (! empty($row['image_path'])): ?>
@@ -56,6 +72,15 @@ $options['sizes'] = array_map(static fn ($row) => [
                     <span class="text-muted-small">No photo</span>
                 <?php endif; ?>
             </td><td><?= e($row['name']) ?></td><td><?= e($row['category_name']) ?></td><td class="text-end"><?= e(money($row['base_price'])) ?></td><td><?= $row['active'] ? 'Yes' : 'No' ?></td>
+            <td>
+                <?php if (($productRecipeStatus[(int) $row['id']] ?? 'missing') === 'not_tracked'): ?>
+                    <span class="badge text-bg-secondary">Not tracked</span>
+                <?php elseif (($productRecipeStatus[(int) $row['id']] ?? 'missing') === 'set'): ?>
+                    <span class="badge text-bg-success">Set</span>
+                <?php else: ?>
+                    <span class="badge text-bg-warning">Needs ingredients</span>
+                <?php endif; ?>
+            </td>
             <td class="text-end"><button class="btn btn-sm btn-outline-primary" data-edit="product" data-json="<?= e(json_encode($row)) ?>">Edit</button>
             <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/product/' . $row['id'])) ?>" data-confirm="Delete this drink?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
         <?php endforeach; ?>
@@ -96,20 +121,41 @@ $options['sizes'] = array_map(static fn ($row) => [
     </div>
 
     <div class="tab-pane fade" id="tab-recipe">
-        <div class="card"><div class="card-header"><span>Recipe lines</span></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Drink / Add-on</th><th>Size</th><th>Ingredient</th><th class="text-end">Quantity</th><th></th></tr></thead><tbody>
-        <?php foreach ($recipes as $row): ?>
-            <tr>
-                <td><?= (int) $row['id'] ?></td>
-                <td><?= e($row['addon_name'] ?? $row['product_name'] ?? '—') ?></td>
-                <td><?= e($row['size_name'] ?? 'Any') ?></td>
-                <td><?= e($row['ingredient_name']) ?> <span class="text-muted-small"><?= e($row['unit']) ?></span></td>
-                <td class="text-end"><?= e($row['quantity']) ?></td>
-                <td class="text-end"><button class="btn btn-sm btn-outline-primary" data-edit="recipe" data-json="<?= e(json_encode($row)) ?>">Edit</button>
-                <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/recipe/' . $row['id'])) ?>" data-confirm="Delete this recipe line?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody></table></div></div>
+        <div class="alert alert-info">
+            Enter the amount used for one drink or add-on. When payment is finalized, these amounts are deducted from today's stock.
+            For a drink, add its ingredients for each size. For an add-on, choose the add-on and leave the drink blank.
+        </div>
+        <?php if ($recipeGroups === []): ?>
+            <div class="card"><div class="card-body text-muted">No ingredient usage has been entered yet.</div></div>
+        <?php endif; ?>
+        <?php if ($recipeGroups !== []): ?>
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
+                <?php foreach ($recipeGroups as $group): ?>
+                    <div class="col">
+                        <article class="card h-100">
+                            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                                <strong><?= e($group['title']) ?></strong>
+                                <span class="badge text-bg-light flex-shrink-0"><?= e($group['scope']) ?></span>
+                            </div>
+                            <ul class="list-group list-group-flush">
+                                <?php foreach ($group['rows'] as $row): ?>
+                                    <li class="list-group-item px-3 py-2">
+                                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                                            <span><?= e($row['ingredient_name']) ?></span>
+                                            <strong class="text-nowrap"><?= e($row['quantity']) ?> <?= e($row['unit']) ?></strong>
+                                        </div>
+                                        <div class="d-flex justify-content-end gap-2">
+                                            <button class="btn btn-sm btn-outline-primary" data-edit="recipe" data-json="<?= e(json_encode($row)) ?>">Edit</button>
+                                            <form method="post" action="<?= e(site_url('admin/catalog/delete/recipe/' . $row['id'])) ?>" data-confirm="Remove this ingredient usage?"><button class="btn btn-sm btn-outline-danger">Remove</button></form>
+                                        </div>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </article>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -137,7 +183,8 @@ const CATALOG_FIELDS = {
         ['category_id', 'Category', 'select', 'categories'], ['name', 'Name', 'text'],
         ['description', 'Description', 'text'], ['base_price', 'Base price', 'number'],
         ['addon_groups', 'Option groups', 'addonGroups'],
-        ['sort_order', 'Sort order', 'number'], ['active', 'Active', 'checkbox'],
+        ['sort_order', 'Sort order', 'number'], ['active', 'Available for sale', 'checkbox'],
+        ['track_inventory', 'Track ingredient stock', 'checkbox'],
         ['image', 'Product image', 'file']
     ],
     size: [
@@ -154,11 +201,11 @@ const CATALOG_FIELDS = {
         ['low_stock_threshold', 'Low stock threshold', 'number'], ['active', 'Active', 'checkbox']
     ],
     recipe: [
-        ['product_id', 'Drink', 'selectOptional', 'products'],
-        ['size_id', 'Size', 'selectOptional', 'sizes'],
+        ['product_id', 'Drink (leave blank for an add-on)', 'selectOptional', 'products'],
+        ['size_id', 'Size (blank uses the any-size recipe as fallback)', 'selectOptional', 'sizes'],
         ['addon_id', 'Add-on (leave blank for a drink)', 'selectOptional', 'addons'],
         ['ingredient_id', 'Ingredient', 'select', 'ingredients'],
-        ['quantity', 'Quantity per serving', 'number'], ['notes', 'Notes', 'text']
+        ['quantity', 'Amount used per serving', 'number'], ['notes', 'Notes', 'text']
     ]
 };
 
@@ -183,8 +230,11 @@ function catalogField(definition) {
                 '<div class="product-crop-error d-none" id="productCropError" role="alert"></div>' +
             '</div></div>';
     } else if (type === 'checkbox') {
-        control = '<input class="form-check-input" type="checkbox" name="' + name + '"' + (name === 'active' || name === 'is_default' ? ' checked' : '') + '>';
-        return '<div class="col-md-6"><div class="form-check">' + control + '<label class="form-check-label">' + label + '</label></div></div>';
+        control = '<input class="form-check-input" type="checkbox" name="' + name + '"' + (name === 'active' || name === 'is_default' || name === 'track_inventory' ? ' checked' : '') + '>';
+        const help = name === 'track_inventory'
+            ? '<div class="form-text">Turn off only if this drink should not use ingredient stock. Add-on ingredients can still be tracked.</div>'
+            : '';
+        return '<div class="col-md-6"><div class="form-check">' + control + '<label class="form-check-label">' + label + '</label></div>' + help + '</div>';
     } else {
         const step = type === 'number' ? ' step="0.001"' : '';
         control = '<input class="form-control" type="' + (type === 'number' ? 'number' : 'text') + '" name="' + name + '"' + step + '>';

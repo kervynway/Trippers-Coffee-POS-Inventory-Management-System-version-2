@@ -80,6 +80,7 @@ CREATE TABLE `products` (
   `base_price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   `addon_selection_mode` VARCHAR(20) NOT NULL DEFAULT 'multiple',
   `active` TINYINT(1) NOT NULL DEFAULT 1,
+  `track_inventory` TINYINT(1) NOT NULL DEFAULT 1,
   `sort_order` INT NOT NULL DEFAULT 0,
   `created_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`),

@@ -196,27 +196,35 @@ class InventoryService
         $items = $this->db->table('order_items')->where('order_id', $orderId)->get()->getResultArray();
 
         foreach ($items as $item) {
-            $sizeRows = $this->db->table('product_recipes')
-                ->select('ingredient_id, quantity')
-                ->where('product_id', $item['product_id'])
-                ->where('size_id', $item['size_id'])
+            $product = $this->db->table('products')
+                ->select('track_inventory')
+                ->where('id', $item['product_id'])
                 ->get()
-                ->getResultArray();
+                ->getRowArray();
 
-            if ($sizeRows === []) {
+            if ($product === null || (int) $product['track_inventory'] === 1) {
                 $sizeRows = $this->db->table('product_recipes')
                     ->select('ingredient_id, quantity')
                     ->where('product_id', $item['product_id'])
-                    ->where('size_id', null)
-                    ->where('addon_id', null)
+                    ->where('size_id', $item['size_id'])
                     ->get()
                     ->getResultArray();
-            }
 
-            foreach ($sizeRows as $row) {
-                $ingredientId = (int) $row['ingredient_id'];
-                $requirements[$ingredientId] = ($requirements[$ingredientId] ?? 0)
-                    + ((float) $row['quantity'] * (int) $item['quantity']);
+                if ($sizeRows === []) {
+                    $sizeRows = $this->db->table('product_recipes')
+                        ->select('ingredient_id, quantity')
+                        ->where('product_id', $item['product_id'])
+                        ->where('size_id', null)
+                        ->where('addon_id', null)
+                        ->get()
+                        ->getResultArray();
+                }
+
+                foreach ($sizeRows as $row) {
+                    $ingredientId = (int) $row['ingredient_id'];
+                    $requirements[$ingredientId] = ($requirements[$ingredientId] ?? 0)
+                        + ((float) $row['quantity'] * (int) $item['quantity']);
+                }
             }
 
             $addons = $this->db->table('order_item_addons')

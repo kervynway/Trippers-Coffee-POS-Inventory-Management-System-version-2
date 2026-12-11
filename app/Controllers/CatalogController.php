@@ -18,29 +18,34 @@ class CatalogController extends BaseController
 
     public function index(): string
     {
+        $products = $this->db->table('products')
+            ->select('products.*, categories.name AS category_name')
+            ->join('categories', 'categories.id = products.category_id')
+            ->orderBy('products.sort_order', 'ASC')->get()->getResultArray();
+        $sizes = $this->db->table('product_sizes')
+            ->select('product_sizes.*, products.name AS product_name')
+            ->join('products', 'products.id = product_sizes.product_id')
+            ->orderBy('product_sizes.product_id', 'ASC')->get()->getResultArray();
+        $recipes = $this->db->table('product_recipes')
+            ->select('product_recipes.*, products.name AS product_name, product_sizes.name AS size_name, addons.name AS addon_name, ingredients.name AS ingredient_name, ingredients.unit')
+            ->join('products', 'products.id = product_recipes.product_id', 'left')
+            ->join('product_sizes', 'product_sizes.id = product_recipes.size_id', 'left')
+            ->join('addons', 'addons.id = product_recipes.addon_id', 'left')
+            ->join('ingredients', 'ingredients.id = product_recipes.ingredient_id')
+            ->orderBy('product_recipes.id', 'DESC')
+            ->limit(120)
+            ->get()
+            ->getResultArray();
+
         return $this->render('catalog/index', [
             'categories'  => $this->db->table('categories')->orderBy('sort_order', 'ASC')->get()->getResultArray(),
-            'products'    => $this->db->table('products')
-                ->select('products.*, categories.name AS category_name')
-                ->join('categories', 'categories.id = products.category_id')
-                ->orderBy('products.sort_order', 'ASC')->get()->getResultArray(),
-            'sizes'       => $this->db->table('product_sizes')
-                ->select('product_sizes.*, products.name AS product_name')
-                ->join('products', 'products.id = product_sizes.product_id')
-                ->orderBy('product_sizes.product_id', 'ASC')->get()->getResultArray(),
+            'products'    => $products,
+            'sizes'       => $sizes,
             'addons'      => $this->db->table('addons')->orderBy('sort_order', 'ASC')->get()->getResultArray(),
             'productAddonGroups' => $this->productAddonGroups(),
             'ingredients' => $this->db->table('ingredients')->orderBy('name', 'ASC')->get()->getResultArray(),
-            'recipes'     => $this->db->table('product_recipes')
-                ->select('product_recipes.*, products.name AS product_name, product_sizes.name AS size_name, addons.name AS addon_name, ingredients.name AS ingredient_name, ingredients.unit')
-                ->join('products', 'products.id = product_recipes.product_id', 'left')
-                ->join('product_sizes', 'product_sizes.id = product_recipes.size_id', 'left')
-                ->join('addons', 'addons.id = product_recipes.addon_id', 'left')
-                ->join('ingredients', 'ingredients.id = product_recipes.ingredient_id')
-                ->orderBy('product_recipes.id', 'DESC')
-                ->limit(120)
-                ->get()
-                ->getResultArray(),
+            'recipes'     => $recipes,
+            'productRecipeStatus' => $this->productRecipeStatus($products, $sizes),
         ], 'Catalog & Recipes | Trippers Coffee');
     }
 
@@ -154,6 +159,7 @@ class CatalogController extends BaseController
                     'description' => $post('description') ?: null,
                     'base_price'  => (float) $this->request->getPost('base_price'),
                     'active'      => $flag('active'),
+                    'track_inventory' => $flag('track_inventory'),
                     'sort_order'  => (int) $this->request->getPost('sort_order'),
                 ];
 
@@ -199,6 +205,58 @@ class CatalogController extends BaseController
                     'created_at'   => date('Y-m-d H:i:s'),
                 ];
         }
+    }
+
+    private function productRecipeStatus(array $products, array $sizes): array
+    {
+        $recipeRows = $this->db->table('product_recipes')
+            ->select('product_id, size_id')
+            ->where('addon_id', null)
+            ->get()->getResultArray();
+
+        $recipesByProduct = [];
+        foreach ($recipeRows as $row) {
+            if ($row['product_id'] === null) {
+                continue;
+            }
+
+            $productId = (int) $row['product_id'];
+            if ($row['size_id'] === null) {
+                $recipesByProduct[$productId]['any'] = true;
+            } else {
+                $recipesByProduct[$productId]['sizes'][(int) $row['size_id']] = true;
+            }
+        }
+
+        $activeSizesByProduct = [];
+        foreach ($sizes as $size) {
+            if ((int) $size['active'] === 1) {
+                $activeSizesByProduct[(int) $size['product_id']][] = (int) $size['id'];
+            }
+        }
+
+        $status = [];
+        foreach ($products as $product) {
+            $productId = (int) $product['id'];
+            if ((int) $product['track_inventory'] !== 1) {
+                $status[$productId] = 'not_tracked';
+                continue;
+            }
+
+            $sizesForProduct = $activeSizesByProduct[$productId] ?? [];
+            $hasRecipe = $sizesForProduct !== [];
+            foreach ($sizesForProduct as $sizeId) {
+                if (empty($recipesByProduct[$productId]['sizes'][$sizeId])
+                    && empty($recipesByProduct[$productId]['any'])) {
+                    $hasRecipe = false;
+                    break;
+                }
+            }
+
+            $status[$productId] = $hasRecipe ? 'set' : 'missing';
+        }
+
+        return $status;
     }
 
     private function productAddonGroups(): array
