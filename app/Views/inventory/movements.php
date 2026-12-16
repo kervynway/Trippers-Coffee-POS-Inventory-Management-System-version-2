@@ -1,3 +1,9 @@
+<?php
+$formatQuantity = static function ($value): string {
+    return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
+};
+?>
+
 <div class="d-flex justify-content-between align-items-end mb-3">
     <div><h4 class="mb-0">Inventory Movements</h4><div class="text-muted-small">Full audit of in, out, waste, and correction entries.</div></div>
     <form class="d-flex gap-2" method="get" action="<?= e(site_url('admin/inventory/movements')) ?>">
@@ -23,10 +29,10 @@
                     <td><?= e($movement['stock_date']) ?></td>
                     <td><?= e($movement['ingredient_name']) ?></td>
                     <td><?= e(ucfirst($movement['movement_type'])) ?></td>
-                    <td class="text-end"><?= e($movement['quantity']) ?> <?= e($movement['unit']) ?></td>
-                    <td><?= e($movement['reference_type'] ?? '—') ?> <?= $movement['reference_id'] ? '#' . (int) $movement['reference_id'] : '' ?></td>
+                    <td class="text-end"><?= e($formatQuantity($movement['quantity'])) ?> <?= e($movement['unit']) ?></td>
+                    <td><?= e($movement['reference_type'] ?? '-') ?> <?= $movement['reference_id'] ? '#' . (int) $movement['reference_id'] : '' ?></td>
                     <td><?= e($movement['reason'] ?? '') ?></td>
-                    <td><?= e($movement['encoded_by_name'] ?? $movement['user_name'] ?? '—') ?></td>
+                    <td><?= e($movement['encoded_by_name'] ?? $movement['user_name'] ?? '-') ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if ($movements === []): ?><tr><td colspan="8" class="text-muted">No movements found.</td></tr><?php endif; ?>

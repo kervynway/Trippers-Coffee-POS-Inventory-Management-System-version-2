@@ -38,26 +38,28 @@ class InventoryController extends BaseController
     {
         $validation = Services::validation();
         $validation->setRules([
-            'date'          => 'required|valid_date[Y-m-d]',
-            'ingredient_id' => 'required|integer',
-            'opening_qty'   => 'required|numeric|greater_than_equal_to[0]',
+            'date' => 'required|valid_date[Y-m-d]',
         ]);
 
         if (! $validation->withRequest($this->request)->run()) {
             return redirect()->back()->withInput()->with('errors', $validation->getErrors());
         }
 
+        $quantities = $this->postedQuantities('opening_qty', false);
+        if ($quantities === null || $quantities === []) {
+            return redirect()->back()->withInput()->with('error', 'Enter a valid opening amount for every ingredient.');
+        }
+
         try {
-            $this->inventory->setOpening(
+            $this->inventory->setOpenings(
                 (string) $this->request->getPost('date'),
-                (int) $this->request->getPost('ingredient_id'),
-                (float) $this->request->getPost('opening_qty'),
+                $quantities,
                 $this->currentUserId(),
                 $this->currentUserName()
             );
 
-            log_trippers_activity('Encoded opening stock', 'Inventory', (string) $this->request->getPost('date'));
-            return redirect()->back()->with('success', 'Opening stock saved.');
+            log_trippers_activity('Encoded opening stock', 'Inventory', count($quantities) . ' ingredients for ' . (string) $this->request->getPost('date'));
+            return redirect()->back()->with('success', 'Opening stock saved for all ingredients.');
         } catch (\Throwable $exception) {
             return redirect()->back()->with('error', $exception->getMessage());
         }
@@ -68,9 +70,7 @@ class InventoryController extends BaseController
         $validation = Services::validation();
         $validation->setRules([
             'date'          => 'required|valid_date[Y-m-d]',
-            'ingredient_id' => 'required|integer',
             'movement_type' => 'required|in_list[in,waste,adjustment]',
-            'quantity'      => 'required|numeric',
             'reason'        => 'required|max_length[255]',
         ]);
 
@@ -78,12 +78,16 @@ class InventoryController extends BaseController
             return redirect()->back()->withInput()->with('errors', $validation->getErrors());
         }
 
+        $quantities = $this->postedQuantities('quantity', true);
+        if ($quantities === null || $quantities === [] || array_filter($quantities, static fn ($quantity) => abs($quantity) > 0.0001) === []) {
+            return redirect()->back()->withInput()->with('error', 'Enter a quantity for at least one ingredient.');
+        }
+
         try {
-            $this->inventory->movement(
+            $this->inventory->movementBatch(
                 (string) $this->request->getPost('date'),
-                (int) $this->request->getPost('ingredient_id'),
                 (string) $this->request->getPost('movement_type'),
-                (float) $this->request->getPost('quantity'),
+                $quantities,
                 (string) $this->request->getPost('reason'),
                 $this->currentUserId(),
                 $this->currentUserName()
@@ -92,10 +96,10 @@ class InventoryController extends BaseController
             log_trippers_activity(
                 'Stock movement',
                 'Inventory',
-                ucfirst((string) $this->request->getPost('movement_type')) . ' ' . (string) $this->request->getPost('quantity')
+                ucfirst((string) $this->request->getPost('movement_type')) . ' for ' . count($quantities) . ' ingredients'
             );
 
-            return redirect()->back()->with('success', 'Stock movement logged.');
+            return redirect()->back()->with('success', 'Stock movement recorded for all entered ingredients.');
         } catch (\Throwable $exception) {
             return redirect()->back()->with('error', $exception->getMessage());
         }
@@ -128,5 +132,40 @@ class InventoryController extends BaseController
         $date = (string) ($this->request->getGet('date') ?? date('Y-m-d'));
 
         return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : date('Y-m-d');
+    }
+
+    /**
+     * @return array<int, float>|null Ingredient ID => quantity, or null when invalid.
+     */
+    private function postedQuantities(string $field, bool $allowBlank): ?array
+    {
+        $posted = $this->request->getPost($field);
+        if (! is_array($posted) || $posted === []) {
+            return null;
+        }
+
+        $quantities = [];
+        foreach ($posted as $ingredientId => $rawQuantity) {
+            if (! ctype_digit((string) $ingredientId) || (int) $ingredientId < 1 || ! is_scalar($rawQuantity)) {
+                return null;
+            }
+
+            $rawQuantity = trim((string) $rawQuantity);
+            if ($rawQuantity === '' && $allowBlank) {
+                continue;
+            }
+            if (! preg_match('/^-?\d+(?:\.\d{1,3})?$/', $rawQuantity)) {
+                return null;
+            }
+
+            $quantity = (float) $rawQuantity;
+            if (! $allowBlank && $quantity < 0) {
+                return null;
+            }
+
+            $quantities[(int) $ingredientId] = $quantity;
+        }
+
+        return $quantities;
     }
 }

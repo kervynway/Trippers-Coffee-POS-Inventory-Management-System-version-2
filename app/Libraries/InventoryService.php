@@ -6,11 +6,10 @@ use CodeIgniter\Database\BaseConnection;
 use RuntimeException;
 
 /**
- * Central stock engine for the 1-day stock protocol.
+ * Central stock engine for daily ingredient stock.
  *
- * All callers run inside a database transaction. This class only performs
- * relative updates and writes stock_movements, so retries or duplicate
- * finalize calls cannot silently deduct twice.
+ * Inventory batches are committed atomically. Order finalization can wrap
+ * recipe deductions in its existing order transaction.
  */
 class InventoryService
 {
@@ -23,6 +22,7 @@ class InventoryService
 
     /**
      * Make sure every active ingredient has a row for the requested day.
+     * New days inherit the previous recorded day's closing quantity.
      */
     public function ensureDay(string $date, ?int $userId = null): void
     {
@@ -36,11 +36,20 @@ class InventoryService
                 continue;
             }
 
+            $previous = $this->db->table('daily_stocks')
+                ->select('current_qty')
+                ->where('ingredient_id', $ingredient['id'])
+                ->where('stock_date <', $date)
+                ->orderBy('stock_date', 'DESC')
+                ->get()
+                ->getRowArray();
+            $openingQty = (float) ($previous['current_qty'] ?? 0);
+
             $this->db->table('daily_stocks')->insert([
                 'stock_date'    => $date,
                 'ingredient_id' => $ingredient['id'],
-                'opening_qty'   => 0,
-                'current_qty'   => 0,
+                'opening_qty'   => $openingQty,
+                'current_qty'   => $openingQty,
                 'encoded_by'    => $userId,
                 'created_at'    => date('Y-m-d H:i:s'),
             ]);
@@ -48,39 +57,62 @@ class InventoryService
     }
 
     /**
-     * Admin encoding of daily opening stock. Previous current quantity is
-     * replaced and the difference is logged as an adjustment movement.
+     * Save opening counts for multiple ingredients as one atomic operation.
+     * Updating an opening count adjusts current stock by the difference, so
+     * movements already recorded during the day are preserved.
      */
     public function setOpening(string $date, int $ingredientId, float $openingQty, ?int $userId, string $userName): void
     {
-        $this->ensureDay($date, $userId);
-        $stock = $this->findStock($date, $ingredientId);
+        $this->setOpenings($date, [$ingredientId => $openingQty], $userId, $userName);
+    }
 
-        if ($stock === null) {
-            throw new RuntimeException('Daily stock row not found.');
-        }
+    /**
+     * @param array<int|string, float|int|string> $quantities Ingredient ID => opening quantity.
+     */
+    public function setOpenings(string $date, array $quantities, ?int $userId, string $userName): void
+    {
+        $this->runTransaction(function () use ($date, $quantities, $userId, $userName): void {
+            $this->ensureDay($date, $userId);
 
-        $difference = $openingQty - (float) $stock['opening_qty'];
+            foreach ($quantities as $ingredientId => $openingQty) {
+                $ingredientId = (int) $ingredientId;
+                $openingQty   = (float) $openingQty;
+                $stock        = $this->findStock($date, $ingredientId);
 
-        $this->db->table('daily_stocks')->where('id', $stock['id'])->update([
-            'opening_qty' => $openingQty,
-            'current_qty' => $openingQty,
-            'encoded_by'  => $userId,
-        ]);
+                if ($stock === null) {
+                    throw new RuntimeException('Daily stock row not found.');
+                }
+                if ($openingQty < 0) {
+                    throw new RuntimeException('Opening stock cannot be below zero.');
+                }
 
-        if (abs($difference) > 0.0001) {
-            $this->writeMovement(
-                $date,
-                $ingredientId,
-                'adjustment',
-                $difference,
-                'opening_stock',
-                null,
-                'Opening stock encoded/reset',
-                $userId,
-                $userName
-            );
-        }
+                $difference = $openingQty - (float) $stock['opening_qty'];
+                $adjustedCurrent = (float) $stock['current_qty'] + $difference;
+                if ($adjustedCurrent < -0.0001) {
+                    throw new RuntimeException('This opening count would make remaining stock negative. Check the count and recorded movements.');
+                }
+
+                $this->db->table('daily_stocks')->where('id', $stock['id'])->update([
+                    'opening_qty' => $openingQty,
+                    'current_qty' => max(0, $adjustedCurrent),
+                    'encoded_by'  => $userId,
+                ]);
+
+                if (abs($difference) > 0.0001) {
+                    $this->writeMovement(
+                        $date,
+                        $ingredientId,
+                        'adjustment',
+                        $difference,
+                        'opening_stock',
+                        null,
+                        'Opening count updated',
+                        $userId,
+                        $userName
+                    );
+                }
+            }
+        });
     }
 
     /**
@@ -95,25 +127,51 @@ class InventoryService
         ?int $userId,
         string $userName
     ): void {
+        $this->movementBatch($date, $type, [$ingredientId => $quantity], $reason, $userId, $userName);
+    }
+
+    /**
+     * Apply one movement type to multiple ingredients atomically.
+     *
+     * @param array<int|string, float|int|string> $quantities Ingredient ID => quantity.
+     */
+    public function movementBatch(
+        string $date,
+        string $type,
+        array $quantities,
+        string $reason,
+        ?int $userId,
+        string $userName
+    ): void {
         if (! in_array($type, ['in', 'waste', 'adjustment'], true)) {
             throw new RuntimeException('Unsupported movement type.');
         }
 
-        $this->ensureDay($date, $userId);
-        $stock = $this->findStock($date, $ingredientId);
+        $this->runTransaction(function () use ($date, $type, $quantities, $reason, $userId, $userName): void {
+            $this->ensureDay($date, $userId);
 
-        if ($stock === null) {
-            throw new RuntimeException('Daily stock row not found.');
-        }
+            foreach ($quantities as $ingredientId => $quantity) {
+                $ingredientId = (int) $ingredientId;
+                $quantity     = (float) $quantity;
+                if (abs($quantity) <= 0.0001) {
+                    continue;
+                }
 
-        $delta = $type === 'in' ? abs($quantity) : ($type === 'waste' ? -abs($quantity) : $quantity);
+                $stock = $this->findStock($date, $ingredientId);
+                if ($stock === null) {
+                    throw new RuntimeException('Daily stock row not found.');
+                }
 
-        if ($delta < 0 && (float) $stock['current_qty'] + $delta < 0) {
-            throw new RuntimeException('Stock cannot go below zero.');
-        }
+                $delta = $type === 'in' ? abs($quantity) : ($type === 'waste' ? -abs($quantity) : $quantity);
 
-        $this->applyDelta((int) $stock['id'], $delta);
-        $this->writeMovement($date, $ingredientId, $type, $delta, 'manual', null, $reason, $userId, $userName);
+                if ($delta < 0 && (float) $stock['current_qty'] + $delta < -0.0001) {
+                    throw new RuntimeException('Stock cannot go below zero for ingredient #' . $ingredientId . '.');
+                }
+
+                $this->applyDelta((int) $stock['id'], $delta);
+                $this->writeMovement($date, $ingredientId, $type, $delta, 'manual', null, $reason, $userId, $userName);
+            }
+        });
     }
 
     /**
@@ -275,6 +333,24 @@ class InventoryService
             ->where('id', $dailyStockId)
             ->set('current_qty', 'current_qty + ' . $delta, false)
             ->update();
+    }
+
+    private function runTransaction(callable $callback): void
+    {
+        $this->db->transBegin();
+
+        try {
+            $callback();
+
+            if ($this->db->transStatus() === false) {
+                throw new RuntimeException('Inventory update failed and was rolled back.');
+            }
+
+            $this->db->transCommit();
+        } catch (\Throwable $exception) {
+            $this->db->transRollback();
+            throw $exception;
+        }
     }
 
     /**

@@ -244,6 +244,27 @@ body {
 .btn-outline-primary { color: var(--roast); border-color: var(--roast); }
 .btn-outline-primary:hover { background: var(--roast); color: #fff; }
 
+.inventory-tabs .btn.active,
+.inventory-tabs .btn.active:hover,
+.inventory-tabs .btn.active:focus {
+    background: linear-gradient(100deg, #8a5a36, var(--roast));
+    border-color: var(--roast);
+    color: var(--cream);
+}
+.inventory-tabs .btn:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(111, 68, 41, .2);
+}
+html[data-theme="dark"] .inventory-tabs .btn.active,
+html[data-theme="dark"] .inventory-tabs .btn.active:hover,
+html[data-theme="dark"] .inventory-tabs .btn.active:focus {
+    background: linear-gradient(100deg, #ddc18a, #c99d50);
+    border-color: #c99d50;
+    color: #20170d;
+}
+html[data-theme="dark"] .inventory-tabs .btn:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(196, 154, 70, .2);
+}
+
 a { color: var(--roast); }
 a:hover { color: var(--espresso); }
 .btn-link { color: var(--roast); }
