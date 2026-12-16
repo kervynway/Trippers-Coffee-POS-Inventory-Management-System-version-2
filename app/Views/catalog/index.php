@@ -16,6 +16,17 @@ $options['sizes'] = array_map(static fn ($row) => [
     'value' => (int) $row['id'], 'label' => $row['product_name'] . ' · ' . $row['name'],
 ], $sizes);
 
+$searchControl = static function (string $id, string $target, string $placeholder): void {
+    ?>
+    <div class="input-group input-group-sm catalog-search-group">
+        <span class="input-group-text catalog-search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+        </span>
+        <input class="form-control" type="search" id="<?= e($id) ?>" placeholder="<?= e($placeholder) ?>" aria-label="<?= e($placeholder) ?>" data-catalog-search data-search-target="<?= e($target) ?>">
+    </div>
+    <?php
+};
+
 $recipeGroups = [];
 foreach ($recipes as $row) {
     $isAddon = ! empty($row['addon_id']);
@@ -34,7 +45,7 @@ foreach ($recipes as $row) {
 ?>
 
 <div class="d-flex justify-content-between align-items-end mb-3">
-    <div><h4 class="mb-0">Catalog & Stock</h4><div class="text-muted-small">Set which ingredients each drink and add-on uses.</div></div>
+    <div><h4 class="mb-0">Catalog & Recipes</h4><div class="text-muted-small">Manage menu items, ingredients, and the recipes that use them.</div></div>
     <button class="btn btn-outline-primary btn-sm" data-add="recipe">Add ingredient usage</button>
 </div>
 
@@ -44,28 +55,52 @@ foreach ($recipes as $row) {
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-size">Sizes</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-addon">Add-ons</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ingredient">Ingredients</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-recipe">Ingredients per drink</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-recipe">Recipes</button></li>
 </ul>
 
 <div class="tab-content pt-3">
     <div class="tab-pane fade show active" id="tab-category">
-        <div class="card"><div class="card-header d-flex justify-content-between"><span>Categories</span><button class="btn btn-sm btn-primary" data-add="category">Add category</button></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Name</th><th>Slug</th><th>Order</th><th>Active</th><th></th></tr></thead><tbody>
+        <div class="card"><div class="card-header"><div class="catalog-search-toolbar catalog-search-row"><?php $searchControl('category-search', 'category-list', 'Search categories'); ?><button class="btn btn-sm btn-primary" data-add="category">Add category</button></div></div>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Name</th><th>Slug</th><th>Order</th><th>Active</th><th></th></tr></thead><tbody id="category-list">
         <?php foreach ($categories as $row): ?>
-            <tr><td><?= (int) $row['id'] ?></td><td><?= e($row['name']) ?></td><td><?= e($row['slug']) ?></td><td><?= (int) $row['sort_order'] ?></td><td><?= $row['active'] ? 'Yes' : 'No' ?></td>
+            <tr data-catalog-search-item data-search-text="<?= e(mb_strtolower($row['name'] . ' ' . $row['slug'])) ?>"><td><?= e($row['name']) ?></td><td><?= e($row['slug']) ?></td><td><?= (int) $row['sort_order'] ?></td><td><?= $row['active'] ? 'Yes' : 'No' ?></td>
             <td class="text-end">
                 <button class="btn btn-sm btn-outline-primary" data-edit="category" data-json="<?= e(json_encode($row)) ?>">Edit</button>
                 <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/category/' . $row['id'])) ?>" data-confirm="Delete this category?"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
             </td></tr>
         <?php endforeach; ?>
+        <tr data-catalog-search-empty hidden><td colspan="5" class="text-center text-muted py-4">No categories match your search.</td></tr>
         </tbody></table></div></div>
     </div>
 
     <div class="tab-pane fade" id="tab-product">
-        <div class="card"><div class="card-header d-flex justify-content-between"><span>Drinks</span><button class="btn btn-sm btn-primary" data-add="product">Add drink</button></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Photo</th><th>Name</th><th>Category</th><th class="text-end">Base price</th><th>Active</th><th>Stock setup</th><th></th></tr></thead><tbody>
+        <div class="card"><div class="card-header">
+            <div class="catalog-search-toolbar drink-toolbar">
+                <div class="input-group input-group-sm catalog-search-group">
+                    <span class="input-group-text catalog-search-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                    </span>
+                    <input class="form-control" type="search" id="drink-search" placeholder="Search drinks" aria-label="Search drinks">
+                </div>
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-primary drink-category-filter" id="drink-category-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Filter drinks by category" title="Filter by category">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.1l-3.6 1.8v-6.9L4 5Z"></path></svg>
+                        <span class="drink-filter-dot" id="drink-filter-dot" hidden></span>
+                    </button>
+                    <ul class="dropdown-menu p-1" aria-labelledby="drink-category-button">
+                        <li><h6 class="dropdown-header">Filter by category</h6></li>
+                        <li><button class="dropdown-item is-selected" type="button" data-drink-category="" role="menuitemradio" aria-checked="true">All categories</button></li>
+                        <?php foreach ($categories as $category): ?>
+                            <li><button class="dropdown-item" type="button" data-drink-category="<?= (int) $category['id'] ?>" role="menuitemradio" aria-checked="false"><?= e($category['name']) ?></button></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+                <button class="btn btn-sm btn-primary drink-add-button" data-add="product">Add drink</button>
+            </div>
+        </div>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Photo</th><th>Name</th><th>Category</th><th class="text-end">Base price</th><th>Active</th><th>Recipe status</th><th></th></tr></thead><tbody>
         <?php foreach ($products as $row): ?>
-            <tr><td><?= (int) $row['id'] ?></td><td>
+            <tr data-drink-row data-name="<?= e(mb_strtolower($row['name'])) ?>" data-category="<?= (int) $row['category_id'] ?>"><td>
                 <?php if (! empty($row['image_path'])): ?>
                     <img class="catalog-product-thumb" src="<?= e(site_url('product-image/' . rawurlencode($row['image_path']))) ?>" alt="<?= e($row['name']) ?>" loading="lazy">
                 <?php else: ?>
@@ -84,39 +119,43 @@ foreach ($recipes as $row) {
             <td class="text-end"><button class="btn btn-sm btn-outline-primary" data-edit="product" data-json="<?= e(json_encode($row)) ?>">Edit</button>
             <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/product/' . $row['id'])) ?>" data-confirm="Delete this drink?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
         <?php endforeach; ?>
+        <tr id="drink-filter-empty" hidden><td colspan="7" class="text-center text-muted py-4">No drinks match your search and category filter.</td></tr>
         </tbody></table></div></div>
     </div>
 
     <div class="tab-pane fade" id="tab-size">
-        <div class="card"><div class="card-header d-flex justify-content-between"><span>Size variants</span><button class="btn btn-sm btn-primary" data-add="size">Add size</button></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Drink</th><th>Size</th><th class="text-end">Adjustment</th><th>Default</th><th></th></tr></thead><tbody>
+        <div class="card"><div class="card-header"><div class="catalog-search-toolbar catalog-search-row"><?php $searchControl('size-search', 'size-list', 'Search sizes or drinks'); ?><button class="btn btn-sm btn-primary" data-add="size">Add size</button></div></div>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Drink</th><th>Size</th><th class="text-end">Adjustment</th><th>Default</th><th></th></tr></thead><tbody id="size-list">
         <?php foreach ($sizes as $row): ?>
-            <tr><td><?= (int) $row['id'] ?></td><td><?= e($row['product_name']) ?></td><td><?= e($row['name']) ?></td><td class="text-end"><?= e(money($row['price_adjustment'])) ?></td><td><?= $row['is_default'] ? 'Yes' : 'No' ?></td>
+            <tr data-catalog-search-item data-search-text="<?= e(mb_strtolower($row['product_name'] . ' ' . $row['name'])) ?>"><td><?= e($row['product_name']) ?></td><td><?= e($row['name']) ?></td><td class="text-end"><?= e(money($row['price_adjustment'])) ?></td><td><?= $row['is_default'] ? 'Yes' : 'No' ?></td>
             <td class="text-end"><button class="btn btn-sm btn-outline-primary" data-edit="size" data-json="<?= e(json_encode($row)) ?>">Edit</button>
             <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/size/' . $row['id'])) ?>" data-confirm="Delete this size?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
         <?php endforeach; ?>
+        <tr data-catalog-search-empty hidden><td colspan="5" class="text-center text-muted py-4">No sizes match your search.</td></tr>
         </tbody></table></div></div>
     </div>
 
     <div class="tab-pane fade" id="tab-addon">
-        <div class="card"><div class="card-header d-flex justify-content-between"><span>Add-ons</span><button class="btn btn-sm btn-primary" data-add="addon">Add add-on</button></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Name</th><th class="text-end">Price</th><th>Active</th><th></th></tr></thead><tbody>
+        <div class="card"><div class="card-header"><div class="catalog-search-toolbar catalog-search-row"><?php $searchControl('addon-search', 'addon-list', 'Search add-ons'); ?><button class="btn btn-sm btn-primary" data-add="addon">Add add-on</button></div></div>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Name</th><th class="text-end">Price</th><th>Active</th><th></th></tr></thead><tbody id="addon-list">
         <?php foreach ($addons as $row): ?>
-            <tr><td><?= (int) $row['id'] ?></td><td><?= e($row['name']) ?></td><td class="text-end"><?= e(money($row['price'])) ?></td><td><?= $row['active'] ? 'Yes' : 'No' ?></td>
+            <tr data-catalog-search-item data-search-text="<?= e(mb_strtolower($row['name'])) ?>"><td><?= e($row['name']) ?></td><td class="text-end"><?= e(money($row['price'])) ?></td><td><?= $row['active'] ? 'Yes' : 'No' ?></td>
             <td class="text-end"><button class="btn btn-sm btn-outline-primary" data-edit="addon" data-json="<?= e(json_encode($row)) ?>">Edit</button>
             <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/addon/' . $row['id'])) ?>" data-confirm="Delete this add-on?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
         <?php endforeach; ?>
+        <tr data-catalog-search-empty hidden><td colspan="4" class="text-center text-muted py-4">No add-ons match your search.</td></tr>
         </tbody></table></div></div>
     </div>
 
     <div class="tab-pane fade" id="tab-ingredient">
-        <div class="card"><div class="card-header d-flex justify-content-between"><span>Raw ingredients</span><button class="btn btn-sm btn-primary" data-add="ingredient">Add ingredient</button></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Name</th><th>Unit</th><th class="text-end">Low threshold</th><th></th></tr></thead><tbody>
+        <div class="card"><div class="card-header"><div class="catalog-search-toolbar catalog-search-row"><?php $searchControl('ingredient-search', 'ingredient-list', 'Search ingredients'); ?><button class="btn btn-sm btn-primary" data-add="ingredient">Add ingredient</button></div></div>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Name</th><th>Unit</th><th class="text-end">Low threshold</th><th></th></tr></thead><tbody id="ingredient-list">
         <?php foreach ($ingredients as $row): ?>
-            <tr><td><?= (int) $row['id'] ?></td><td><?= e($row['name']) ?></td><td><?= e($row['unit']) ?></td><td class="text-end"><?= e($row['low_stock_threshold']) ?></td>
+            <tr data-catalog-search-item data-search-text="<?= e(mb_strtolower($row['name'] . ' ' . $row['unit'])) ?>"><td><?= e($row['name']) ?></td><td><?= e($row['unit']) ?></td><td class="text-end"><?= e($row['low_stock_threshold']) ?></td>
             <td class="text-end"><button class="btn btn-sm btn-outline-primary" data-edit="ingredient" data-json="<?= e(json_encode($row)) ?>">Edit</button>
             <form class="d-inline" method="post" action="<?= e(site_url('admin/catalog/delete/ingredient/' . $row['id'])) ?>" data-confirm="Delete this ingredient?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
         <?php endforeach; ?>
+        <tr data-catalog-search-empty hidden><td colspan="4" class="text-center text-muted py-4">No ingredients match your search.</td></tr>
         </tbody></table></div></div>
     </div>
 
@@ -125,13 +164,18 @@ foreach ($recipes as $row) {
             Enter the amount used for one drink or add-on. When payment is finalized, these amounts are deducted from today's stock.
             For a drink, add its ingredients for each size. For an add-on, choose the add-on and leave the drink blank.
         </div>
+        <div class="d-flex justify-content-start mb-3">
+            <?php $searchControl('recipe-search', 'recipe-list', 'Search recipes'); ?>
+        </div>
+        <div id="recipe-list">
         <?php if ($recipeGroups === []): ?>
             <div class="card"><div class="card-body text-muted">No ingredient usage has been entered yet.</div></div>
         <?php endif; ?>
         <?php if ($recipeGroups !== []): ?>
             <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
                 <?php foreach ($recipeGroups as $group): ?>
-                    <div class="col">
+                    <?php $groupSearch = $group['title'] . ' ' . $group['scope'] . ' ' . implode(' ', array_column($group['rows'], 'ingredient_name')); ?>
+                    <div class="col" data-catalog-search-item data-search-text="<?= e(mb_strtolower($groupSearch)) ?>">
                         <article class="card h-100">
                             <div class="card-header d-flex justify-content-between align-items-center gap-2">
                                 <strong><?= e($group['title']) ?></strong>
@@ -156,6 +200,8 @@ foreach ($recipes as $row) {
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
+        <div class="card mt-3" data-catalog-search-empty hidden><div class="card-body text-center text-muted">No recipes match your search.</div></div>
+        </div>
     </div>
 </div>
 
@@ -508,5 +554,66 @@ document.addEventListener('DOMContentLoaded', () => {
     if (savedTab) {
         bootstrap.Tab.getOrCreateInstance(savedTab).show();
     }
+});
+
+const drinkSearch = document.getElementById('drink-search');
+const drinkCategoryButton = document.getElementById('drink-category-button');
+const drinkCategoryOptions = [...document.querySelectorAll('[data-drink-category]')];
+const drinkFilterDot = document.getElementById('drink-filter-dot');
+const drinkRows = [...document.querySelectorAll('[data-drink-row]')];
+const drinkFilterEmpty = document.getElementById('drink-filter-empty');
+let selectedDrinkCategory = '';
+
+function filterDrinks() {
+    const query = (drinkSearch?.value || '').trim().toLocaleLowerCase();
+    let visibleCount = 0;
+
+    drinkRows.forEach((row) => {
+        const matchesName = row.dataset.name.includes(query);
+        const matchesCategory = selectedDrinkCategory === '' || row.dataset.category === selectedDrinkCategory;
+        const visible = matchesName && matchesCategory;
+        row.hidden = !visible;
+        if (visible) visibleCount++;
+    });
+
+    if (drinkFilterEmpty) drinkFilterEmpty.hidden = visibleCount !== 0;
+}
+
+drinkSearch?.addEventListener('input', filterDrinks);
+drinkCategoryOptions.forEach((option) => {
+    option.addEventListener('click', () => {
+        selectedDrinkCategory = option.dataset.drinkCategory || '';
+        drinkCategoryOptions.forEach((item) => {
+            const selected = item === option;
+            item.classList.toggle('is-selected', selected);
+            item.setAttribute('aria-checked', selected ? 'true' : 'false');
+        });
+        if (drinkCategoryButton) drinkCategoryButton.classList.toggle('active', selectedDrinkCategory !== '');
+        if (drinkFilterDot) drinkFilterDot.hidden = selectedDrinkCategory === '';
+        filterDrinks();
+        bootstrap.Dropdown.getOrCreateInstance(drinkCategoryButton).hide();
+    });
+});
+
+document.querySelectorAll('[data-catalog-search]').forEach((input) => {
+    const target = document.getElementById(input.dataset.searchTarget);
+    if (!target) return;
+
+    const items = [...target.querySelectorAll('[data-catalog-search-item]')];
+    const empty = target.querySelector('[data-catalog-search-empty]');
+    const filterItems = () => {
+        const query = input.value.trim().toLocaleLowerCase();
+        let visibleCount = 0;
+
+        items.forEach((item) => {
+            const visible = (item.dataset.searchText || '').includes(query);
+            item.hidden = !visible;
+            if (visible) visibleCount++;
+        });
+
+        if (empty) empty.hidden = items.length > 0 ? visibleCount !== 0 : query === '';
+    };
+
+    input.addEventListener('input', filterItems);
 });
 </script>
