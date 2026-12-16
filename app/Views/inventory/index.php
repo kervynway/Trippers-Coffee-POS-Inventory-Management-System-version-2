@@ -26,7 +26,7 @@ $lowStockCount = count(array_filter($stock, static fn ($row) => (float) $row['cu
         <div class="text-muted-small">Update opening counts or record a stock movement for several ingredients at once.</div>
     </div>
     <form class="d-flex gap-2" method="get" action="<?= e(site_url('admin/inventory')) ?>">
-        <input class="form-control form-control-sm" type="date" name="date" value="<?= e($date) ?>" aria-label="Inventory date">
+        <input class="form-control form-control-sm" type="date" name="date" value="<?= e($date) ?>" max="<?= e($today) ?>" aria-label="Inventory date">
         <button class="btn btn-sm btn-primary">View day</button>
     </form>
 </div>

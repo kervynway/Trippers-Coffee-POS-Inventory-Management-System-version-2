@@ -109,17 +109,52 @@ class AdminController extends BaseController
 
     public function activity(): string
     {
-        $builder = $this->db->table('activity_logs');
-
-        $module = (string) ($this->request->getGet('module') ?? '');
-        if ($module !== '') {
-            $builder->where('module', $module);
+        $module = trim((string) ($this->request->getGet('module') ?? ''));
+        $today  = date('Y-m-d');
+        $date   = (string) ($this->request->getGet('date') ?? '');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+            || ! checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))
+            || $date > $today) {
+            $date = $today;
+        }
+        if ($date === '') {
+            $date = $today;
         }
 
+        $applyFilters = static function ($builder) use ($module, $date) {
+            if ($module !== '') {
+                $builder->where('module', $module);
+            }
+            if ($date !== '') {
+                $builder->where('created_at >=', $date . ' 00:00:00')
+                    ->where('created_at <', date('Y-m-d 00:00:00', strtotime($date . ' +1 day')));
+            }
+
+            return $builder;
+        };
+
+        $perPage = 50;
+        $total = $applyFilters($this->db->table('activity_logs'))->countAllResults();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min((int) ($this->request->getGet('page') ?? 1), $totalPages));
+
+        $logs = $applyFilters($this->db->table('activity_logs'))
+            ->orderBy('id', 'DESC')
+            ->limit($perPage, ($page - 1) * $perPage)
+            ->get()
+            ->getResultArray();
+
         return $this->render('admin/activity', [
-            'logs'    => $builder->orderBy('id', 'DESC')->limit(200)->get()->getResultArray(),
-            'modules' => $this->db->table('activity_logs')->select('module')->distinct()->get()->getResultArray(),
-            'module'  => $module,
+            'logs'       => $logs,
+            'modules'    => $this->db->table('activity_logs')->select('module')->distinct()->orderBy('module', 'ASC')->get()->getResultArray(),
+            'module'     => $module,
+            'date'       => $date,
+              'today'      => $today,
+            'page'       => $page,
+            'totalPages' => $totalPages,
+            'total'      => $total,
+            'firstRow'   => $total === 0 ? 0 : (($page - 1) * $perPage) + 1,
+            'lastRow'    => min($page * $perPage, $total),
         ], 'Activity Log | Trippers Coffee');
     }
 }

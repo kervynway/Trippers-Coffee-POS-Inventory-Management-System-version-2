@@ -7,7 +7,7 @@ $formatQuantity = static function ($value): string {
 <div class="d-flex justify-content-between align-items-end mb-3">
     <div><h4 class="mb-0">Inventory Movements</h4><div class="text-muted-small">Full audit of in, out, waste, and correction entries.</div></div>
     <form class="d-flex gap-2" method="get" action="<?= e(site_url('admin/inventory/movements')) ?>">
-        <input class="form-control form-control-sm" type="date" name="date" value="<?= e($date) ?>">
+        <input class="form-control form-control-sm" type="date" name="date" value="<?= e($date) ?>" max="<?= e($today) ?>" aria-label="Movement date">
         <select class="form-select form-select-sm" name="type" style="max-width:140px">
             <option value="">All types</option>
             <?php foreach (['in', 'out', 'waste', 'adjustment'] as $option): ?>

@@ -21,6 +21,7 @@ class InventoryController extends BaseController
 
         return $this->render('inventory/index', [
             'date'       => $date,
+            'today'      => date('Y-m-d'),
             'stock'      => $stock,
             'ingredients'=> $this->db->table('ingredients')->where('active', 1)->orderBy('name', 'ASC')->get()->getResultArray(),
             'movements'  => $this->db->table('stock_movements')
@@ -43,6 +44,10 @@ class InventoryController extends BaseController
 
         if (! $validation->withRequest($this->request)->run()) {
             return redirect()->back()->withInput()->with('errors', $validation->getErrors());
+        }
+
+        if ((string) $this->request->getPost('date') > date('Y-m-d')) {
+            return redirect()->back()->with('error', 'Inventory records cannot be entered for a future date.');
         }
 
         $quantities = $this->postedQuantities('opening_qty', false);
@@ -76,6 +81,10 @@ class InventoryController extends BaseController
 
         if (! $validation->withRequest($this->request)->run()) {
             return redirect()->back()->withInput()->with('errors', $validation->getErrors());
+        }
+
+        if ((string) $this->request->getPost('date') > date('Y-m-d')) {
+            return redirect()->back()->with('error', 'Inventory records cannot be entered for a future date.');
         }
 
         $quantities = $this->postedQuantities('quantity', true);
@@ -122,6 +131,7 @@ class InventoryController extends BaseController
 
         return $this->render('inventory/movements', [
             'date'      => $date,
+            'today'     => date('Y-m-d'),
             'type'      => $type,
             'movements' => $builder->orderBy('stock_movements.id', 'DESC')->limit(200)->get()->getResultArray(),
         ], 'Stock Movements | Trippers Coffee');
@@ -130,8 +140,14 @@ class InventoryController extends BaseController
     private function requestedDate(): string
     {
         $date = (string) ($this->request->getGet('date') ?? date('Y-m-d'));
+        $today = date('Y-m-d');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+            || ! checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))
+            || $date > $today) {
+            return $today;
+        }
 
-        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : date('Y-m-d');
+        return $date;
     }
 
     /**

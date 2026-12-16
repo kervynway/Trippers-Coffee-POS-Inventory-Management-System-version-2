@@ -15,6 +15,9 @@
         })();
     </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
     <link href="<?= e(site_url('assets/css/app.css') . '?v=' . filemtime(FCPATH . 'assets/css/app.css')) ?>" rel="stylesheet">
 </head>
 <?php
@@ -47,7 +50,7 @@ $nav = static function (string $url, string $label) use ($activeNav): void {
     <?php if (! empty($currentUser)): ?>
         <aside class="sidebar">
             <div class="brand">
-                <span class="brand-mark">T</span>
+                <span class="brand-mark" aria-hidden="true"><img src="<?= e(site_url('assets/images/coffee-beans-left.svg')) ?>" alt=""></span>
                 <div>
                     <strong>Trippers Coffee</strong>
                     <small>Batangas · POS & Inventory</small>

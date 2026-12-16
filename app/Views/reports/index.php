@@ -39,9 +39,9 @@ $filters = [
                 </div>
             </div>
             <div class="reports-range" data-custom-range<?= $period === 'custom' ? '' : ' hidden' ?>>
-                <input class="report-date" type="date" aria-label="Start date" data-range-start value="<?= e($report['startText'] ?? date('Y-m-d')) ?>">
+                <input class="report-date" type="date" aria-label="Start date" data-range-start max="<?= e(date('Y-m-d')) ?>" value="<?= e($report['startText'] ?? date('Y-m-d')) ?>">
                 <span class="report-range-dash">–</span>
-                <input class="report-date" type="date" aria-label="End date" data-range-end value="<?= e($report['endText'] ?? date('Y-m-d')) ?>">
+                <input class="report-date" type="date" aria-label="End date" data-range-end max="<?= e(date('Y-m-d')) ?>" value="<?= e($report['endText'] ?? date('Y-m-d')) ?>">
                 <button class="report-apply" type="button" data-apply-range>Apply</button>
             </div>
         </div>

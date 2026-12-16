@@ -91,6 +91,15 @@ $cupIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
                         <div class="mb-2"><input class="form-control form-control-sm" name="phone" placeholder="Mobile number"></div>
                         <div class="mb-2"><input class="form-control form-control-sm" name="email" placeholder="Email"></div>
                         <div class="mb-3"><input class="form-control form-control-sm" name="social_handle" placeholder="@social handle"></div>
+                        <div class="customer-privacy-notice mb-3" role="note" aria-labelledby="customerPrivacyTitle">
+                            <strong id="customerPrivacyTitle">Privacy notice</strong>
+                            <p>Trippers Coffee stores the customer’s name and any optional phone, email, or social handle in the POS to manage their loyalty account, stamps, and rewards. Only authorized staff can access these details.</p>
+                            <p class="mb-0">Joining is optional and is not required to buy. The profile is kept while active; archived profiles and linked transaction history remain in the system under the shop’s record-keeping policy. The customer may ask the store manager about access, correction, or deactivation.</p>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="customerPrivacyConsent" name="privacy_consent" value="1" required>
+                            <label class="form-check-label small" for="customerPrivacyConsent">The customer has been shown this notice and agrees to use of their details for loyalty account and reward records.</label>
+                        </div>
                         <button class="btn btn-primary btn-sm w-100 loyalty-register-submit">Save customer</button>
                     </form>
                     <div id="customerFormMessage" class="small mt-2" aria-live="polite"></div>

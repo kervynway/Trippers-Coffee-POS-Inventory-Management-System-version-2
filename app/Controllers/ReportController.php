@@ -58,10 +58,13 @@ class ReportController extends BaseController
         }
 
         $now = new \DateTimeImmutable('now');
+        $today = $now->setTime(0, 0, 0);
 
         if ($period === 'custom') {
-            $startDate = $this->parseDate((string) $this->request->getGet('start')) ?? $now->setTime(0, 0, 0);
-            $endDate = $this->parseDate((string) $this->request->getGet('end')) ?? $now->setTime(0, 0, 0);
+            $startDate = $this->parseDate((string) $this->request->getGet('start')) ?? $today;
+            $endDate = $this->parseDate((string) $this->request->getGet('end')) ?? $today;
+            $startDate = $startDate > $today ? $today : $startDate;
+            $endDate = $endDate > $today ? $today : $endDate;
             if ($endDate < $startDate) {
                 [$startDate, $endDate] = [$endDate, $startDate];
             }
@@ -429,10 +432,14 @@ class ReportController extends BaseController
         $start = (string) ($this->request->getGet('start') ?? date('Y-m-d'));
         $end   = (string) ($this->request->getGet('end') ?? date('Y-m-d'));
 
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)
+            || ! checkdate((int) substr($start, 5, 2), (int) substr($start, 8, 2), (int) substr($start, 0, 4))
+            || $start > date('Y-m-d')) {
             $start = date('Y-m-d');
         }
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)
+            || ! checkdate((int) substr($end, 5, 2), (int) substr($end, 8, 2), (int) substr($end, 0, 4))
+            || $end > date('Y-m-d')) {
             $end = date('Y-m-d');
         }
         if ($end < $start) {

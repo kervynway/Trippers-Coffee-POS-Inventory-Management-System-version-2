@@ -20,7 +20,7 @@
             </div>
         <?php else: ?>
             <div class="card">
-                <div class="card-header d-flex justify-content-between"><span>Active shift #<?= (int) $activeShift['id'] ?></span><?= status_badge('open') ?></div>
+                <div class="card-header d-flex justify-content-between"><span>Active shift</span><?= status_badge('open') ?></div>
                 <div class="card-body">
                     <div class="row g-2">
                         <div class="col-6"><div class="text-muted-small">Opened</div><strong><?= e(date('M j, h:i A', strtotime($activeShift['opened_at']))) ?></strong></div>
@@ -52,13 +52,12 @@
             <div class="card-header">Shift history</div>
             <div class="table-responsive">
                 <table class="table mb-0">
-                    <thead><tr><th>#</th><th>Cashier</th><th>Opened</th><th>Sales</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Cashier</th><th>Opened</th><th>Sales</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Status</th></tr></thead>
                     <tbody>
                     <?php foreach ($shifts as $shift): ?>
                         <tr>
-                            <td><?= (int) $shift['id'] ?></td>
                             <td><?= e($shift['full_name']) ?></td>
-                            <td><?= e(date('M j, h:i A', strtotime($shift['opened_at']))) ?></td>
+                    <td><?= e(date('M j, h:i A', strtotime($shift['opened_at']))) ?></td>
                             <td><?= e(money($shift['sales_total'])) ?></td>
                             <td><?= $shift['expected_cash'] !== null ? e(money($shift['expected_cash'])) : '—' ?></td>
                             <td><?= $shift['closing_count'] !== null ? e(money($shift['closing_count'])) : '—' ?></td>
@@ -66,7 +65,7 @@
                             <td><?= status_badge($shift['status']) ?></td>
                         </tr>
                     <?php endforeach; ?>
-                    <?php if ($shifts === []): ?><tr><td colspan="8" class="text-muted">No shifts recorded.</td></tr><?php endif; ?>
+                    <?php if ($shifts === []): ?><tr><td colspan="7" class="text-muted">No shifts recorded.</td></tr><?php endif; ?>
                     </tbody>
                 </table>
             </div>

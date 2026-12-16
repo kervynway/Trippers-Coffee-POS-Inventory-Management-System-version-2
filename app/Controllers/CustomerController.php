@@ -142,13 +142,22 @@ class CustomerController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         $phone = trim((string) $this->request->getPost('phone'));
+        $email = trim((string) $this->request->getPost('email'));
+        $privacyConsent = (string) $this->request->getPost('privacy_consent');
         $validation = Services::validation();
         $validation->setRules([
-            'name'  => 'required|max_length[120]',
-            'phone' => 'max_length[30]',
+            'name'           => 'required|max_length[120]',
+            'phone'          => 'max_length[30]',
+            'email'          => 'permit_empty|valid_email|max_length[150]',
+            'privacy_consent'=> 'required|in_list[1]',
         ]);
 
-        if (! $validation->run(['name' => $name, 'phone' => $phone])) {
+        if (! $validation->run([
+            'name'            => $name,
+            'phone'           => $phone,
+            'email'           => $email,
+            'privacy_consent' => $privacyConsent,
+        ])) {
             return $this->json(['ok' => false, 'errors' => $validation->getErrors()], 422);
         }
 
@@ -165,8 +174,11 @@ class CustomerController extends BaseController
         $this->db->table('customers')->insert([
             'name'           => $name,
             'phone'          => $phone ?: null,
-            'email'          => trim((string) $this->request->getPost('email')) ?: null,
+            'email'          => $email ?: null,
             'social_handle'  => $socialHandle ?: null,
+            'privacy_consent_at' => date('Y-m-d H:i:s'),
+            'privacy_notice_version' => '2026-12-17-v1',
+            'privacy_consent_by' => $this->currentUserId(),
             'active'         => 1,
             'created_at'     => date('Y-m-d H:i:s'),
         ]);
