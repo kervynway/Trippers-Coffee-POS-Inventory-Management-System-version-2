@@ -220,23 +220,13 @@
         const baseline = pad.top + plotHeight;
 
         const maxValue = Math.max(0, ...values, Number(state.chart.scaleMax) || 0);
-        let axisMax;
-        let ticks;
-        if (maxValue <= 500) {
-            axisMax = 500;
-            ticks = [0, 100, 200, 300, 400, 500];
-        } else if (maxValue <= 1000) {
-            axisMax = 1000;
-            ticks = [0, 250, 500, 750, 1000];
-        } else if (maxValue <= 3000) {
-            const step = 250;
-            axisMax = Math.ceil(maxValue / step) * step;
-            ticks = Array.from({ length: axisMax / step + 1 }, (_, index) => index * step);
-        } else {
-            const step = niceStep(maxValue / 8);
-            axisMax = Math.max(step, Math.ceil(maxValue / step) * step);
-            ticks = Array.from({ length: Math.round(axisMax / step) + 1 }, (_, index) => index * step);
-        }
+        const scaleTarget = maxValue > 0 ? maxValue : 100;
+        const step = niceStep(scaleTarget / 5);
+        const axisMax = Math.max(step, Math.ceil(scaleTarget / step) * step);
+        const ticks = Array.from(
+            { length: Math.round(axisMax / step) + 1 },
+            (_, index) => index * step
+        );
 
         ctx.font = '11px "Segoe UI", Roboto, sans-serif';
         ctx.textAlign = 'right';

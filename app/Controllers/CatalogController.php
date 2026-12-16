@@ -33,7 +33,6 @@ class CatalogController extends BaseController
             ->join('addons', 'addons.id = product_recipes.addon_id', 'left')
             ->join('ingredients', 'ingredients.id = product_recipes.ingredient_id')
             ->orderBy('product_recipes.id', 'DESC')
-            ->limit(120)
             ->get()
             ->getResultArray();
 
